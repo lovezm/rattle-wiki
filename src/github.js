@@ -122,8 +122,44 @@ export async function refresh(env) {
       data.counts.open_issues ?? 0,
       data.counts.open_prs ?? 0
     ),
-    // 指标只保留 180 天
-    env.DB.prepare("DELETE FROM metrics WHERE ts < ?").bind(now - 180 * 86400_000),
   ]);
   return { fetched_at: now, stars: data.repo.stars };
+}
+
+// 补齐“开始自行记录之前”的星标历史。
+// GitHub 已不公开每个星标的时间，这里改用 ClickHouse 公开的 GitHub 事件数据集（点星即 WatchEvent），
+// 按小时累计。数据集有几天延迟，所以每小时尝试一次，补齐后不再请求。
+const CLICKHOUSE = "https://play.clickhouse.com/?user=play";
+
+export async function backfillStarHistory(env) {
+  const first = await env.DB.prepare("SELECT MIN(ts) AS ts FROM metrics").first();
+  if (!first?.ts) return { skipped: "no metrics yet" };
+  const last = await env.DB.prepare("SELECT MAX(ts) AS ts FROM star_history").first();
+  // 已补到开始记录前一小时以内，无需再补
+  if (last?.ts && last.ts >= first.ts - 3600_000) return { skipped: "complete" };
+
+  const repo = env.REPO.replace(/'/g, "");
+  const until = Math.floor(first.ts / 1000);
+  const sql = `SELECT toUnixTimestamp(toStartOfHour(created_at)) AS h, count() AS c,
+      (SELECT toUnixTimestamp(max(created_at)) FROM github_events) AS ingested
+    FROM github_events
+    WHERE repo_name = '${repo}' AND event_type = 'WatchEvent' AND created_at < toDateTime(${until})
+    GROUP BY h ORDER BY h FORMAT JSONCompact`;
+  const res = await fetch(CLICKHOUSE, { method: "POST", body: sql, headers: { "User-Agent": "rattle.wiki" } });
+  if (!res.ok) throw new Error(`ClickHouse ${res.status}`);
+  const rows = (await res.json()).data || [];
+  if (!rows.length) return { skipped: "dataset not caught up" };
+
+  // 只写入数据集已完整收录的小时，按小时末尾记累计值
+  const ingested = rows[0][2] * 1000;
+  let total = 0;
+  const stmts = [];
+  for (const [h, c] of rows) {
+    total += Number(c);
+    const ts = (h + 3600) * 1000;
+    if (ts > ingested || ts >= first.ts) break;
+    stmts.push(env.DB.prepare("INSERT OR REPLACE INTO star_history (ts, stars) VALUES (?, ?)").bind(ts, total));
+  }
+  if (stmts.length) await env.DB.batch(stmts);
+  return { inserted: stmts.length };
 }

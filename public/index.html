@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#f1eee7" />
   <script>
     // 语言：手动选择 > 浏览器语言 > 默认英文；中文时先隐藏页面，等文案替换完再显示，避免闪烁
     (function () {
@@ -21,6 +22,7 @@
       } catch (e) {}
       var root = document.documentElement;
       root.lang = lang === "zh" ? "zh-CN" : "en";
+      root.className += " js";
       if (lang !== "en") {
         root.className += " i18n-pending";
         setTimeout(function () { root.classList.remove("i18n-pending"); }, 1500);
@@ -31,101 +33,159 @@
   <meta name="description" content="Community site for Rattle: project overview, live repository activity and a guestbook. Unofficial." />
   <link rel="alternate" hreflang="en" href="https://rattle.wiki/" />
   <link rel="alternate" hreflang="zh-CN" href="https://rattle.wiki/" />
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23b4532a'/><text x='16' y='23' font-family='monospace' font-size='20' font-weight='700' text-anchor='middle' fill='white'>R</text></svg>" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%23232323'/><text x='16' y='22' font-family='monospace' font-size='17' font-weight='700' text-anchor='middle' fill='%23f1eee7'>R</text><circle cx='25' cy='7' r='3' fill='%23ff5b1f'/></svg>" />
+  <link rel="preconnect" href="https://fonts.bunny.net" />
+  <link rel="stylesheet" href="https://fonts.bunny.net/css?family=geist:400,500,600|geist-mono:400,500,600&display=swap" />
   <link rel="stylesheet" href="/style.css" />
 </head>
 <body>
   <header class="topbar">
-    <div class="wrap topbar-inner">
-      <a class="brand" href="/"><span class="brand-mark">R</span>rattle<span class="dim">.wiki</span></a>
-      <nav class="nav">
-        <a href="#overview" data-i18n="nav.overview">Overview</a>
-        <a href="#activity" data-i18n="nav.activity">Activity</a>
-        <a href="#guestbook" data-i18n="nav.guestbook">Guestbook</a>
-        <a href="https://github.com/anthropics/rattle" target="_blank" rel="noopener" data-i18n-title="nav.rattle_title" title="Rattle source on GitHub">Rattle ↗</a>
-      </nav>
-      <div class="account">
-        <a class="repo-star" id="repo-star" href="https://github.com/lovezm/rattle-wiki" target="_blank" rel="noopener" data-i18n-title="site.star_title" title="rattle.wiki source on GitHub. Give it a star!">
-          <svg class="gh" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.37A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"/></svg>
-          <span class="repo-name">lovezm/rattle-wiki</span>
-          <span class="repo-count"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 .25a.75.75 0 0 1 .673.418l1.882 3.815 4.21.612a.75.75 0 0 1 .416 1.279l-3.046 2.97.719 4.192a.751.751 0 0 1-1.088.791L8 12.347l-3.766 1.98a.75.75 0 0 1-1.088-.79l.72-4.194L.818 6.374a.75.75 0 0 1 .416-1.28l4.21-.611L7.327.668A.75.75 0 0 1 8 .25Z"/></svg><span id="site-stars">—</span></span>
-        </a>
-        <button class="lang-toggle" id="lang-toggle" type="button" data-i18n="lang.switch" data-i18n-title="lang.switch_title" title="切换到中文">中文</button>
-        <div id="account" class="account-user"></div>
-      </div>
+    <a class="brand" href="/" aria-label="rattle.wiki">
+      <span class="brand-mark" aria-hidden="true">R</span>
+      <span class="brand-text">rattle.wiki</span>
+      <span class="brand-ticker" aria-hidden="true"><span id="ticker">VERIFIED FROM SOURCE TO MACHINE CODE · VERIFIED FROM SOURCE TO MACHINE CODE · </span></span>
+    </a>
+    <nav class="nav">
+      <a href="#telemetry" data-i18n="nav.telemetry">Telemetry</a>
+      <a href="#overview" data-i18n="nav.overview">Overview</a>
+      <a href="#activity" data-i18n="nav.activity">Activity</a>
+      <a href="#guestbook" data-i18n="nav.guestbook">Guestbook</a>
+    </nav>
+    <div class="account">
+      <a class="repo-star" id="repo-star" href="https://github.com/lovezm/rattle-wiki" target="_blank" rel="noopener" data-i18n-title="site.star_title" title="rattle.wiki source on GitHub. Give it a star!">
+        <svg class="gh" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.37A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"/></svg>
+        <span class="repo-name">lovezm/rattle-wiki</span>
+        <span class="repo-count"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 .25a.75.75 0 0 1 .673.418l1.882 3.815 4.21.612a.75.75 0 0 1 .416 1.279l-3.046 2.97.719 4.192a.751.751 0 0 1-1.088.791L8 12.347l-3.766 1.98a.75.75 0 0 1-1.088-.79l.72-4.194L.818 6.374a.75.75 0 0 1 .416-1.28l4.21-.611L7.327.668A.75.75 0 0 1 8 .25Z"/></svg><span id="site-stars">—</span></span>
+      </a>
+      <button class="lang-toggle" id="lang-toggle" type="button" data-i18n="lang.switch" data-i18n-title="lang.switch_title" title="切换到中文">中文</button>
+      <div id="account" class="account-user"></div>
     </div>
   </header>
 
   <main>
+    <!-- 首屏（浅色） -->
     <section class="hero wrap">
-      <p class="eyebrow" data-i18n="hero.eyebrow">Community wiki · Unofficial</p>
-      <h1 data-i18n-html="hero.title">Rattle:<br />verified from source to machine code</h1>
-      <p class="lede" data-i18n="hero.lede">
+      <p class="kicker" data-i18n="hero.eyebrow" data-reveal>Community wiki for Rattle. Unofficial.</p>
+      <h1 data-i18n-html="hero.title" data-reveal style="--d:.05s">From source to machine code, <span class="soft">proven.</span></h1>
+      <p class="lede" data-i18n="hero.lede" data-reveal style="--d:.1s">
         Rattle is an open-source research preview from Anthropic: a Rust-like, dependently-typed systems language that uses contracts and proofs to guarantee correctness, compiled to x86 Linux executables by verified backends. This site tracks project progress and community activity, and you are welcome to leave a message.
       </p>
-      <div class="hero-meta">
-        <span class="chip"><i class="dot rust"></i>Rust</span>
-        <span class="chip">Apache-2.0</span>
-        <span class="chip warn" data-i18n="chip.preview">Research preview · Not security audited</span>
+      <div class="hero-actions" data-reveal style="--d:.15s">
+        <a class="btn" href="#telemetry" data-i18n="hero.cta_explore">Explore</a>
+        <a class="btn" href="#guestbook"><span data-i18n="hero.cta_guestbook">Guestbook</span><i class="live-dot" aria-hidden="true"></i></a>
+        <a class="btn light" href="https://github.com/anthropics/rattle" target="_blank" rel="noopener" data-i18n="hero.cta_github">Source ↗</a>
+      </div>
+      <div class="hero-meta" data-reveal style="--d:.2s">
+        <span class="tag">Rust</span>
+        <span class="tag">Apache-2.0</span>
+        <span class="tag warn" data-i18n="chip.preview">Research preview · Not security audited</span>
         <span class="sync" id="sync" data-i18n="sync.syncing">Syncing…</span>
       </div>
     </section>
 
-    <section class="wrap" aria-label="Repository stats"><div class="stats" id="stats">
-      <div class="stat stat-wide">
-        <div class="stat-label" data-i18n="stat.stars">Stars</div>
-        <div class="stat-value" data-k="stars">—</div>
-        <div class="stat-sub" data-k="stars_delta"></div>
-        <svg class="spark" id="spark" viewBox="0 0 200 48" preserveAspectRatio="none" aria-hidden="true"></svg>
+    <!-- 字符球体（深色） -->
+    <section class="dark art-band" aria-hidden="true">
+      <pre class="ascii-bg" id="ascii-bg"></pre>
+      <canvas class="ascii-sphere" id="sphere"></canvas>
+      <div class="art-caption wrap">
+        <span>∀ ⊢ λ ∎</span>
+        <span data-i18n="art.caption">Contracts in AnTT · proofs checked down to x86</span>
       </div>
-      <div class="stat"><div class="stat-label" data-i18n="stat.forks">Forks</div><div class="stat-value" data-k="forks">—</div></div>
-      <div class="stat"><div class="stat-label" data-i18n="stat.watchers">Watchers</div><div class="stat-value" data-k="watchers">—</div></div>
-      <div class="stat"><div class="stat-label" data-i18n="stat.open_issues">Open issues</div><div class="stat-value" data-k="open_issues">—</div><div class="stat-sub" data-k="closed_issues"></div></div>
-      <div class="stat"><div class="stat-label" data-i18n="stat.open_prs">Open pull requests</div><div class="stat-value" data-k="open_prs">—</div><div class="stat-sub" data-k="merged_prs"></div></div>
-    </div></section>
+    </section>
 
-    <section class="wrap section" id="overview">
-      <div class="section-head">
-        <h2 data-i18n="overview.title">Overview</h2>
-        <p data-i18n="overview.sub">Three goals and the three core parts of the repository</p>
-      </div>
-      <div class="goals">
-        <article class="goal">
-          <span class="goal-no">01</span>
-          <h3 data-i18n="goal1.title">Correctness</h3>
-          <p data-i18n="goal1.body">End-to-end verification of general-purpose programs, down to the bytes of the executable running on the target processor. Memory safety by default, scaling up to functional correctness proofs of large systems, with assumptions about the environment stated explicitly.</p>
-        </article>
-        <article class="goal">
-          <span class="goal-no">02</span>
-          <h3 data-i18n="goal2.title">Fast compilation</h3>
-          <p data-i18n="goal2.body">Debug builds aim to be 10x faster than Rust, with under 100 ms from an edit to a binary in incremental mode.</p>
-        </article>
-        <article class="goal">
-          <span class="goal-no">03</span>
-          <h3 data-i18n="goal3.title">Fast binaries</h3>
-          <p data-i18n="goal3.body">As expressive as Rust and suited to kernels, drivers, language runtimes and distributed systems, with a fully verified, self-hosted O3 backend competitive with LLVM O3.</p>
-        </article>
+    <canvas class="dissolve" data-dir="up" aria-hidden="true"></canvas>
+
+    <!-- 01 实时数据（浅色） -->
+    <section class="section wrap" id="telemetry">
+      <div class="sec-head" data-reveal>
+        <p class="kicker">001 / <span data-i18n="nav.telemetry">Telemetry</span></p>
+        <h2 data-i18n-html="telemetry.title">Watched every five minutes. <span class="soft">Nothing hand-copied.</span></h2>
       </div>
 
-      <div class="parts">
-        <a class="part" href="https://github.com/anthropics/rattle/tree/main/rattle" target="_blank" rel="noopener">
-          <code>rattle/</code>
-          <h3 data-i18n="part1.title">The Rattle language</h3>
-          <p data-i18n-html="part1.body">Compiler, program logic, standard library and examples. Functions carry <code>requires</code> / <code>ensures</code> contracts, which become proof obligations over the intermediate representation.</p>
-        </a>
-        <a class="part" href="https://github.com/anthropics/rattle/tree/main/antt" target="_blank" rel="noopener">
-          <code>antt/</code>
-          <h3 data-i18n="part2.title">AnTT proof assistant</h3>
-          <p data-i18n="part2.body">The dependent type theory and proof assistant in which contracts and proofs are written. Nearly all of Lean's Mathlib has been translated and checked.</p>
-        </a>
-        <a class="part" href="https://github.com/anthropics/rattle/tree/main/x86-model" target="_blank" rel="noopener">
-          <code>x86-model/</code>
-          <h3 data-i18n="part3.title">Formal x86 model</h3>
-          <p data-i18n="part3.body">A formal model of x86 processors and Linux processes, in both Lean and AnTT. Linux boots on it and real user-space programs run.</p>
-        </a>
+      <div class="big-number" data-reveal>
+        <div class="big" data-k="stars">—</div>
+        <div class="big-caption">
+          <span data-i18n="stat.stars_caption">Stars on anthropics/rattle</span>
+          <span class="tag" data-k="stars_delta"></span>
+        </div>
       </div>
 
-      <pre class="code"><span class="c" data-i18n="code.comment">// Callers prove the index is in bounds, so no bounds check is needed here</span>
+      <div class="ledger" data-reveal>
+        <div class="ledger-rule" aria-hidden="true"></div>
+        <div class="ledger-row"><span data-i18n="stat.forks">Forks</span><i></i><b data-k="forks">—</b></div>
+        <div class="ledger-row"><span data-i18n="stat.watchers">Watchers</span><i></i><b data-k="watchers">—</b></div>
+        <div class="ledger-row"><span data-i18n="stat.open_issues">Open issues</span><i></i><b><small data-k="closed_issues"></small> <span data-k="open_issues">—</span></b></div>
+        <div class="ledger-row"><span data-i18n="stat.open_prs">Open pull requests</span><i></i><b><small data-k="merged_prs"></small> <span data-k="open_prs">—</span></b></div>
+        <div class="ledger-rule" aria-hidden="true"></div>
+      </div>
+
+      <div class="chart-panel" data-reveal>
+        <div class="chart-head">
+          <div class="kicker"><span data-i18n="chart.title">Star history</span> — <span class="chart-now">★ <span id="chart-now">—</span></span> <span class="chart-delta" id="chart-delta"></span></div>
+          <div class="chart-ranges" role="group">
+            <button class="range" data-range="1d" type="button">24H</button>
+            <button class="range active" data-range="7d" type="button">7D</button>
+            <button class="range" data-range="all" type="button">ALL</button>
+          </div>
+        </div>
+        <div class="chart" id="chart">
+          <svg role="img" aria-label="Star history chart"></svg>
+          <div class="chart-tip" hidden></div>
+        </div>
+      </div>
+    </section>
+
+    <canvas class="dissolve" data-dir="down" aria-hidden="true"></canvas>
+
+    <!-- 02 项目速览（深色） -->
+    <section class="dark section-dark" id="overview">
+      <pre class="ascii-bg faint" aria-hidden="true"></pre>
+      <div class="wrap">
+        <div class="sec-head" data-reveal>
+          <p class="kicker">002 / <span data-i18n="nav.overview">Overview</span></p>
+          <h2 data-i18n-html="overview.title">Three goals. <span class="soft">One verified stack.</span></h2>
+          <p class="sec-lede" data-i18n="overview.sub">Three goals and the three core parts of the repository</p>
+        </div>
+
+        <div class="items">
+          <article class="item" data-reveal>
+            <h3><span class="no">001 /</span> <span data-i18n="goal1.title">Correctness</span></h3>
+            <p data-i18n="goal1.body">End-to-end verification of general-purpose programs, down to the bytes of the executable running on the target processor. Memory safety by default, scaling up to functional correctness proofs of large systems, with assumptions about the environment stated explicitly.</p>
+          </article>
+          <article class="item" data-reveal>
+            <h3><span class="no">002 /</span> <span data-i18n="goal2.title">Fast compilation</span></h3>
+            <p data-i18n="goal2.body">Debug builds aim to be 10x faster than Rust, with under 100 ms from an edit to a binary in incremental mode.</p>
+          </article>
+          <article class="item" data-reveal>
+            <h3><span class="no">003 /</span> <span data-i18n="goal3.title">Fast binaries</span></h3>
+            <p data-i18n="goal3.body">As expressive as Rust and suited to kernels, drivers, language runtimes and distributed systems, with a fully verified, self-hosted O3 backend competitive with LLVM O3.</p>
+          </article>
+          <a class="item link" href="https://github.com/anthropics/rattle/tree/main/rattle" target="_blank" rel="noopener" data-reveal>
+            <h3><span class="no">004 /</span> rattle/ <span class="arrow">↗</span></h3>
+            <p><b data-i18n="part1.title">The Rattle language</b> — <span data-i18n-html="part1.body">Compiler, program logic, standard library and examples. Functions carry <code>requires</code> / <code>ensures</code> contracts, which become proof obligations over the intermediate representation.</span></p>
+          </a>
+          <a class="item link" href="https://github.com/anthropics/rattle/tree/main/antt" target="_blank" rel="noopener" data-reveal>
+            <h3><span class="no">005 /</span> antt/ <span class="arrow">↗</span></h3>
+            <p><b data-i18n="part2.title">AnTT proof assistant</b> — <span data-i18n="part2.body">The dependent type theory and proof assistant in which contracts and proofs are written. Nearly all of Lean's Mathlib has been translated and checked.</span></p>
+          </a>
+          <a class="item link" href="https://github.com/anthropics/rattle/tree/main/x86-model" target="_blank" rel="noopener" data-reveal>
+            <h3><span class="no">006 /</span> x86-model/ <span class="arrow">↗</span></h3>
+            <p><b data-i18n="part3.title">Formal x86 model</b> — <span data-i18n="part3.body">A formal model of x86 processors and Linux processes, in both Lean and AnTT. Linux boots on it and real user-space programs run.</span></p>
+          </a>
+        </div>
+
+        <div class="highlights" data-reveal>
+          <p class="kicker" data-i18n="hl.title">Highlights from the README</p>
+          <div class="ledger-row"><span>Mathlib</span><i></i><b data-i18n="hl.mathlib">230,000+ theorems translated &amp; checked</b></div>
+          <div class="ledger-row"><span>zlib</span><i></i><b data-i18n="hl.zlib">verified, ~1.5× libdeflate (preliminary)</b></div>
+          <div class="ledger-row"><span>Ray tracer</span><i></i><b data-i18n="hl.ray">proved from physics down to SIMD</b></div>
+          <div class="ledger-row"><span>x86 model</span><i></i><b data-i18n="hl.x86">boots Linux on four processors</b></div>
+          <div class="ledger-row"><span>exprc</span><i></i><b data-i18n="hl.exprc">verified compiler, one-line theorem</b></div>
+        </div>
+
+        <div class="codewin" data-reveal>
+          <div class="codewin-bar"><span>vec/src/lib.rt</span><span>requires · ensures</span></div>
+          <pre class="code"><span class="c" data-i18n="code.comment">// Callers prove the index is in bounds, so no bounds check is needed here</span>
 <span class="k">#[total]</span>
 <span class="k">pub fn</span> <span class="f">at</span>(&amp;self, index: usize) -&gt; &amp;T
     <span class="k">requires</span> { index &lt; length self.now }
@@ -133,15 +193,20 @@
 {
     <span class="k">unsafe</span> { &amp;*self.buffer.as_ptr().add(index) }
 }</pre>
+        </div>
+      </div>
     </section>
 
-    <section class="wrap section" id="activity">
-      <div class="section-head">
-        <h2 data-i18n="activity.title">Activity</h2>
-        <p data-i18n="activity.sub">Recently updated issues and pull requests, synced every 5 minutes</p>
+    <canvas class="dissolve" data-dir="up" aria-hidden="true"></canvas>
+
+    <!-- 03 社区动态（浅色） -->
+    <section class="section wrap" id="activity">
+      <div class="sec-head" data-reveal>
+        <p class="kicker">003 / <span data-i18n="nav.activity">Activity</span></p>
+        <h2 data-i18n-html="activity.title">What the community is shipping. <span class="soft">Live from GitHub.</span></h2>
       </div>
       <div class="activity-layout">
-        <div class="panel">
+        <div class="box" data-reveal>
           <div class="tabs" role="tablist">
             <button class="tab active" data-filter="all" role="tab" data-i18n="tab.all">All</button>
             <button class="tab" data-filter="issue" role="tab" data-i18n="tab.issue">Issues</button>
@@ -150,36 +215,46 @@
           <ul class="feed" id="feed"><li class="empty" data-i18n="loading">Loading…</li></ul>
         </div>
         <aside class="side">
-          <div class="panel">
-            <h3 class="panel-title" data-i18n="side.commits">Recent commits</h3>
+          <div class="box" data-reveal>
+            <h3 class="box-title" data-i18n="side.commits">Recent commits</h3>
             <ul class="commits" id="commits"><li class="empty" data-i18n="loading">Loading…</li></ul>
           </div>
-          <div class="panel">
-            <h3 class="panel-title" data-i18n="side.releases">Releases</h3>
+          <div class="box" data-reveal>
+            <h3 class="box-title" data-i18n="side.releases">Releases</h3>
             <ul class="releases" id="releases"><li class="empty" data-i18n="loading">Loading…</li></ul>
           </div>
         </aside>
       </div>
     </section>
 
-    <section class="wrap section" id="guestbook">
-      <div class="section-head">
-        <h2><span data-i18n="guestbook.title">Guestbook</span> <span class="count" id="msg-count"></span></h2>
-        <p data-i18n="guestbook.sub">Sign in with GitHub to share your thoughts on Rattle</p>
+    <!-- 04 留言板（浅色） -->
+    <section class="section wrap" id="guestbook">
+      <div class="sec-head" data-reveal>
+        <p class="kicker">004 / <span data-i18n="nav.guestbook">Guestbook</span> <span class="count" id="msg-count"></span></p>
+        <h2 data-i18n-html="guestbook.title_html">Leave a note. <span class="soft">Sign in with GitHub.</span></h2>
       </div>
-      <div class="panel composer" id="composer"></div>
-      <ul class="messages" id="messages"></ul>
-      <button class="btn ghost more" id="more" hidden data-i18n="more">Load more</button>
+      <div class="guestbook" data-reveal>
+        <div class="box composer" id="composer"></div>
+        <ul class="messages" id="messages"></ul>
+        <button class="btn light more" id="more" hidden data-i18n="more">Load more</button>
+      </div>
     </section>
+
+    <canvas class="dissolve" data-dir="down" aria-hidden="true"></canvas>
   </main>
 
-  <footer class="footer">
-    <div class="wrap">
+  <footer class="dark footer">
+    <div class="wrap footer-row">
       <p data-i18n="footer.disclaimer">rattle.wiki is an unofficial community site and is not affiliated with Anthropic. Project data comes from the public GitHub API.</p>
-      <p><a href="https://github.com/anthropics/rattle" target="_blank" rel="noopener">anthropics/rattle</a></p>
+      <p class="footer-links">
+        <a href="https://github.com/anthropics/rattle" target="_blank" rel="noopener">anthropics/rattle ↗</a>
+        <a href="https://github.com/lovezm/rattle-wiki" target="_blank" rel="noopener">lovezm/rattle-wiki ↗</a>
+      </p>
     </div>
+    <div class="mega wrap" aria-hidden="true">rattle.wiki</div>
   </footer>
 
+  <script src="/motion.js" defer></script>
   <script src="/app.js" type="module"></script>
 </body>
 </html>

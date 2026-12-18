@@ -17,11 +17,16 @@ export const dict = {
     "nav.rattle_title": "Rattle source on GitHub",
     "site.star_title": "rattle.wiki source on GitHub. Give it a star!",
 
-    "hero.eyebrow": "Community wiki · Unofficial",
-    "hero.title": "Rattle:<br />verified from source to machine code",
+    "hero.eyebrow": "Community wiki for Rattle. Unofficial.",
+    "hero.title": "From source to machine code, <span class=\"soft\">proven.</span>",
     "hero.lede":
       "Rattle is an open-source research preview from Anthropic: a Rust-like, dependently-typed systems language that uses contracts and proofs to guarantee correctness, compiled to x86 Linux executables by verified backends. This site tracks project progress and community activity, and you are welcome to leave a message.",
     "chip.preview": "Research preview · Not security audited",
+    "hl.mathlib": "230,000+ theorems translated & checked",
+    "hl.zlib": "verified, ~1.5× libdeflate (preliminary)",
+    "hl.ray": "proved from physics down to SIMD",
+    "hl.x86": "boots Linux on four processors",
+    "hl.exprc": "verified compiler, one-line theorem",
 
     "stat.stars": "Stars",
     "stat.forks": "Forks",
@@ -32,6 +37,9 @@ export const dict = {
     "stat.merged": "{n} merged",
     "stat.delta": "{d} · last {h}h",
     "stat.collecting": "Collecting trend data",
+    "chart.title": "Star history",
+    "chart.gap": "not recorded",
+    "chart.empty": "Collecting data…",
 
     "sync.syncing": "Syncing…",
     "sync.first": "First sync in progress…",
@@ -39,7 +47,7 @@ export const dict = {
     "sync.done": "Synced {t} · updates every 5 min",
     "time.just_now": "just now",
 
-    "overview.title": "Overview",
+    "overview.title": "Three goals. <span class=\"soft\">One verified stack.</span>",
     "overview.sub": "Three goals and the three core parts of the repository",
     "goal1.title": "Correctness",
     "goal1.body":
@@ -58,7 +66,7 @@ export const dict = {
     "part3.body": "A formal model of x86 processors and Linux processes, in both Lean and AnTT. Linux boots on it and real user-space programs run.",
     "code.comment": "// Callers prove the index is in bounds, so no bounds check is needed here",
 
-    "activity.title": "Activity",
+    "activity.title": "What the community is shipping. <span class=\"soft\">Live from GitHub.</span>",
     "activity.sub": "Recently updated issues and pull requests, synced every 5 minutes",
     "tab.all": "All",
     "tab.issue": "Issues",
@@ -79,7 +87,6 @@ export const dict = {
     "empty.releases": "No releases yet",
     "release.pre": "Pre-release",
 
-    "guestbook.title": "Guestbook",
     "guestbook.sub": "Sign in with GitHub to share your thoughts on Rattle",
     "guestbook.count": "{n}",
     "account.login": "Sign in with GitHub",
@@ -110,6 +117,15 @@ export const dict = {
     "err.unknown": "Request failed ({status})",
 
     "footer.disclaimer": "rattle.wiki is an unofficial community site and is not affiliated with Anthropic. Project data comes from the public GitHub API.",
+    "nav.telemetry": "Telemetry",
+    "hero.cta_explore": "Explore",
+    "hero.cta_guestbook": "Guestbook",
+    "hero.cta_github": "Source ↗",
+    "art.caption": "Contracts in AnTT · proofs checked down to x86",
+    "telemetry.title": "Watched every five minutes. <span class=\"soft\">Nothing hand-copied.</span>",
+    "stat.stars_caption": "Stars on anthropics/rattle",
+    "guestbook.title_html": "Leave a note. <span class=\"soft\">Sign in with GitHub.</span>",
+    "hl.title": "Highlights from the README",
   },
 
   zh: {
@@ -123,11 +139,16 @@ export const dict = {
     "nav.rattle_title": "Rattle 官方仓库",
     "site.star_title": "rattle.wiki 本站源码，欢迎点星支持",
 
-    "hero.eyebrow": "社区文档站 · 非官方",
-    "hero.title": "Rattle：<br />从源码一路证明到机器码",
+    "hero.eyebrow": "Rattle 社区文档站。非官方。",
+    "hero.title": "从源码到机器码，<span class=\"soft\">全程可证明。</span>",
     "hero.lede":
       "Rattle 是 Anthropic 开源的研究预览项目：一门类 Rust、带依赖类型的系统编程语言，用契约和证明保证程序正确，并由经过验证的编译后端生成 x86 Linux 可执行文件。这里汇总项目进展、社区动态，也欢迎留言交流。",
     "chip.preview": "研究预览 · 未经安全审计",
+    "hl.mathlib": "翻译并检查了 23 万多条定理",
+    "hl.zlib": "已验证，约为 libdeflate 的 1.5 倍（初步）",
+    "hl.ray": "从物理公式一路证明到 SIMD",
+    "hl.x86": "在模型上用四核启动 Linux",
+    "hl.exprc": "已验证编译器，定理只有一行",
 
     "stat.stars": "星标",
     "stat.forks": "复刻",
@@ -138,6 +159,9 @@ export const dict = {
     "stat.merged": "已合并 {n}",
     "stat.delta": "{d} · 近 {h} 小时",
     "stat.collecting": "趋势数据积累中",
+    "chart.title": "星标历史",
+    "chart.gap": "未记录",
+    "chart.empty": "数据积累中…",
 
     "sync.syncing": "正在同步…",
     "sync.first": "首次同步中…",
@@ -145,7 +169,7 @@ export const dict = {
     "sync.done": "{t}同步 · 每 5 分钟自动更新",
     "time.just_now": "刚刚",
 
-    "overview.title": "项目速览",
+    "overview.title": "三个目标，<span class=\"soft\">一条可验证的链路。</span>",
     "overview.sub": "三大目标与仓库里的三个核心部分",
     "goal1.title": "正确性",
     "goal1.body":
@@ -163,7 +187,7 @@ export const dict = {
     "part3.body": "x86 处理器与 Linux 进程的形式化模型（Lean 与 AnTT 双版本），可在模型上启动 Linux 并运行真实用户程序。",
     "code.comment": "// 调用方负责证明下标不越界，因此这里无需边界检查",
 
-    "activity.title": "社区动态",
+    "activity.title": "社区正在做什么。<span class=\"soft\">实时来自 GitHub。</span>",
     "activity.sub": "最近更新的议题与合并请求，每 5 分钟同步一次",
     "tab.all": "全部",
     "tab.issue": "议题",
@@ -184,7 +208,6 @@ export const dict = {
     "empty.releases": "暂无正式发布",
     "release.pre": "预发布",
 
-    "guestbook.title": "留言板",
     "guestbook.sub": "用 GitHub 账号登录后留言，聊聊你对 Rattle 的看法",
     "guestbook.count": "{n} 条",
     "account.login": "用 GitHub 登录",
@@ -215,5 +238,14 @@ export const dict = {
     "err.unknown": "请求失败（{status}）",
 
     "footer.disclaimer": "rattle.wiki 是社区维护的非官方站点，与 Anthropic 无隶属关系。项目数据来自 GitHub 公开接口。",
+    "nav.telemetry": "数据",
+    "hero.cta_explore": "开始浏览",
+    "hero.cta_guestbook": "留言板",
+    "hero.cta_github": "源码 ↗",
+    "art.caption": "契约写在 AnTT 里 · 证明一路检查到 x86",
+    "telemetry.title": "每 5 分钟自动同步。<span class=\"soft\">没有一个数字是手抄的。</span>",
+    "stat.stars_caption": "anthropics/rattle 的星标",
+    "guestbook.title_html": "留下你的想法。<span class=\"soft\">用 GitHub 登录。</span>",
+    "hl.title": "README 里的亮点",
   },
 };

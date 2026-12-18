@@ -1,4 +1,4 @@
-import { refresh } from "./github.js";
+import { backfillStarHistory, refresh } from "./github.js";
 import { authConfigured, callback, currentUser, login, logout } from "./auth.js";
 
 const MAX_BODY = 1000; // 留言最长字数
@@ -23,15 +23,18 @@ async function getStatus(env, ctx) {
     ctx.waitUntil(refresh(env).catch((e) => console.error("首次抓取失败:", e.message)));
     return json({ pending: true });
   }
-  // 近 30 天指标，按小时取最后一个点
-  const { results: series } = await env.DB.prepare(
-    `SELECT MAX(ts) AS ts, stars, forks, open_issues, open_prs FROM metrics
-     WHERE ts > ? GROUP BY ts / 3600000 ORDER BY ts`
-  )
-    .bind(Date.now() - 30 * 86400_000)
-    .all();
+  // 星标曲线：近 24 小时取原始点，1~7 天按小时，更早按天；再接上开始记录前补齐的历史
+  const now = Date.now();
+  const day = now - 86400_000, week = now - 7 * 86400_000;
+  const [raw, hourly, daily, history] = await env.DB.batch([
+    env.DB.prepare("SELECT ts, stars FROM metrics WHERE ts >= ? ORDER BY ts").bind(day),
+    env.DB.prepare("SELECT MAX(ts) AS ts, stars FROM metrics WHERE ts >= ? AND ts < ? GROUP BY ts / 3600000 ORDER BY ts").bind(week, day),
+    env.DB.prepare("SELECT MAX(ts) AS ts, stars FROM metrics WHERE ts < ? GROUP BY ts / 86400000 ORDER BY ts").bind(week),
+    env.DB.prepare("SELECT ts, stars FROM star_history WHERE ts < (SELECT COALESCE(MIN(ts), 0) FROM metrics) ORDER BY ts"),
+  ]);
+  const stars_series = [...history.results, ...daily.results, ...hourly.results, ...raw.results].map((r) => [r.ts, r.stars]);
   return json(
-    { fetched_at: row.fetched_at, ...JSON.parse(row.data), series },
+    { fetched_at: row.fetched_at, ...JSON.parse(row.data), stars_series },
     { headers: { "Cache-Control": "public, max-age=60" } }
   );
 }
@@ -148,5 +151,14 @@ export default {
         (e) => console.error("抓取失败:", e.message)
       )
     );
+    // 每小时第一轮顺带尝试补齐早期星标历史
+    if (new Date(controller.scheduledTime).getUTCMinutes() < 5) {
+      ctx.waitUntil(
+        backfillStarHistory(env).then(
+          (r) => console.log("星标历史", r),
+          (e) => console.warn("星标历史补齐失败:", e.message)
+        )
+      );
+    }
   },
 };

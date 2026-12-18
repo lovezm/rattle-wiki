@@ -1,6 +1,7 @@
 // rattle.wiki 首页：拉取仓库状态并渲染，留言板交互，中英文切换
 
 import { LANGS, dict, initialLang, saveLang } from "./i18n.js";
+import { renderStarChart } from "./chart.js";
 
 const $ = (s, el = document) => el.querySelector(s);
 
@@ -72,6 +73,22 @@ function applyStatic() {
 let status = null;
 let filter = "all";
 
+// 数字滚动到新值（首次从 0 开始）
+const NUM_KEYS = new Set(["stars", "forks", "watchers", "open_issues", "open_prs"]);
+function animateNumber(el, to) {
+  const from = Number(el.dataset.v || 0);
+  el.dataset.v = to;
+  if (from === to || matchMedia("(prefers-reduced-motion: reduce)").matches) return (el.textContent = fmt(to));
+  const start = performance.now(), dur = from ? 900 : 1600;
+  const step = (now) => {
+    const p = Math.min(1, (now - start) / dur);
+    const e = p === 1 ? 1 : 1 - Math.pow(2, -10 * p); // easeOutExpo
+    el.textContent = fmt(Math.round(from + (to - from) * e));
+    if (p < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+
 function setStat(k, text, cls) {
   const el = $(`[data-k="${k}"]`);
   if (!el) return;
@@ -79,39 +96,70 @@ function setStat(k, text, cls) {
   el.className = el.className.replace(/\s?up\b/, "") + (cls ? ` ${cls}` : "");
 }
 
-function renderSpark(series) {
-  const svg = $("#spark");
-  const pts = series.map((p) => p.stars);
-  if (pts.length < 2) return (svg.innerHTML = "");
-  const min = Math.min(...pts), max = Math.max(...pts);
-  const span = max - min || 1;
-  const xy = pts.map((v, i) => [(i / (pts.length - 1)) * 200, 44 - ((v - min) / span) * 40]);
-  const line = xy.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)},${y.toFixed(1)}`).join("");
-  svg.innerHTML = `<path class="area" d="${line}L200,48L0,48Z"/><path class="line" d="${line}"/>`;
+// ---------- 星标历史图 ----------
+let chartRange = "7d";
+const RANGE_TEXT = { "1d": "24H", "7d": "7D", all: "ALL" };
+
+function renderChart() {
+  if (!status) return;
+  const points = status.stars_series || [];
+  const res = renderStarChart($("#chart"), {
+    points,
+    created: new Date(status.repo.created_at).getTime(),
+    range: chartRange,
+    locale: LANGS[lang],
+    text: { gap: t("chart.gap"), empty: t("chart.empty") },
+  });
+  $("#chart-now").textContent = fmt(status.repo.stars);
+  const deltaEl = $("#chart-delta");
+  if (res) {
+    const delta = res.last[1] - res.first[1];
+    deltaEl.textContent = `${delta >= 0 ? "+" : ""}${fmt(delta)} · ${RANGE_TEXT[chartRange]}`;
+    deltaEl.classList.toggle("up", delta > 0);
+  } else deltaEl.textContent = "";
 }
+
+document.querySelectorAll(".range").forEach((btn) =>
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".range").forEach((b) => b.classList.toggle("active", b === btn));
+    chartRange = btn.dataset.range;
+    renderChart();
+  })
+);
+// 容器宽度变化时重画（坐标按像素计算）
+let lastChartWidth = 0;
+new ResizeObserver(([entry]) => {
+  const w = Math.round(entry.contentRect.width);
+  if (w !== lastChartWidth) { lastChartWidth = w; renderChart(); }
+}).observe($("#chart"));
 
 function renderStatus() {
   const d = status;
-  const { repo, counts, series = [] } = d;
-  setStat("stars", fmt(repo.stars));
-  setStat("forks", fmt(repo.forks));
-  setStat("watchers", fmt(repo.watchers));
-  setStat("open_issues", fmt(counts.open_issues));
-  setStat("open_prs", fmt(counts.open_prs));
+  const { repo, counts } = d;
+  const series = d.stars_series || [];
+  const nums = { stars: repo.stars, forks: repo.forks, watchers: repo.watchers, open_issues: counts.open_issues, open_prs: counts.open_prs };
+  for (const k of NUM_KEYS) {
+    const el = $(`[data-k="${k}"]`);
+    if (el && nums[k] != null) animateNumber(el, nums[k]);
+  }
+  // 左上角品牌卡片里滚动的实时数据
+  // 文本重复两遍，配合 translateX(-50%) 做无缝循环
+  const tick = `★ ${fmt(repo.stars)} · FORKS ${fmt(repo.forks)} · ISSUES ${fmt(counts.open_issues)} · PRS ${fmt(counts.open_prs)} · ${t("sync.done", { t: ago(d.fetched_at) }).toUpperCase()} · `;
+  $("#ticker").textContent = tick + tick;
   setStat("closed_issues", counts.closed_issues != null ? t("stat.closed", { n: fmt(counts.closed_issues) }) : "");
   setStat("merged_prs", counts.merged_prs != null ? t("stat.merged", { n: fmt(counts.merged_prs) }) : "");
 
-  // 近 24 小时星标增量
+  // 近 24 小时星标增量（series 为 [ts, stars]）
   const dayAgo = Date.now() - 86400_000;
-  const base = series.find((p) => p.ts >= dayAgo) || series[0];
+  const base = series.find(([ts]) => ts >= dayAgo) || series[0];
   if (base && series.length > 1) {
-    const delta = repo.stars - base.stars;
-    const hours = Math.max(1, Math.round((Date.now() - base.ts) / 3600_000));
+    const delta = repo.stars - base[1];
+    const hours = Math.max(1, Math.round((Date.now() - base[0]) / 3600_000));
     setStat("stars_delta", t("stat.delta", { d: `${delta >= 0 ? "+" : ""}${fmt(delta)}`, h: Math.min(hours, 24) }), delta > 0 ? "up" : "");
   } else {
     setStat("stars_delta", t("stat.collecting"));
   }
-  renderSpark(series);
+  renderChart();
 
   if (d.site) {
     const star = $("#repo-star");
@@ -173,9 +221,9 @@ function renderFeed() {
     : `<li class="empty">${t("empty.feed")}</li>`;
 }
 
-document.querySelectorAll(".tab").forEach((btn) =>
+document.querySelectorAll(".tab[data-filter]").forEach((btn) =>
   btn.addEventListener("click", () => {
-    document.querySelectorAll(".tab").forEach((b) => b.classList.toggle("active", b === btn));
+    document.querySelectorAll(".tab[data-filter]").forEach((b) => b.classList.toggle("active", b === btn));
     filter = btn.dataset.filter;
     renderFeed();
   })
