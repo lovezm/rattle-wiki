@@ -31,7 +31,7 @@
 
 - [x] 部署到 Cloudflare，绑定 rattle.wiki
 - [ ] 线上 GitHub OAuth App + `wrangler secret put`（需站长本人操作）
-- [ ] 推送到 github.com/lovezm/rattle-wiki
+- [x] 推送到 github.com/lovezm/rattle-wiki
 
 ## 回顾（2026-12-19）
 - 本地：接口鉴权、跨站拦截、伪造会话、限流、空内容、转义均用 curl 与浏览器验证通过
