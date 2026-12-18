@@ -221,3 +221,12 @@ button { font: inherit; cursor: pointer; }
   .stat-value { font-size: 24px; }
 }
 .more[hidden] { display: none; }
+
+/* 语言切换 */
+.i18n-pending body { visibility: hidden; }
+.account-user { display: flex; align-items: center; gap: 10px; }
+.lang-toggle {
+  border: 1px solid var(--line); background: transparent; color: var(--ink-2);
+  padding: 5px 10px; border-radius: 8px; font: 500 13px var(--mono); min-width: 44px;
+}
+.lang-toggle:hover { border-color: var(--ink-3); color: var(--ink); }

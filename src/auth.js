@@ -62,7 +62,7 @@ const safeReturn = (p) => (typeof p === "string" && /^\/(?!\/)/.test(p) ? p : "/
 
 export function login(request, env) {
   const url = new URL(request.url);
-  if (!authConfigured(env)) return new Response("登录未配置：请在 .dev.vars 中填写 GitHub OAuth 信息", { status: 503 });
+  if (!authConfigured(env)) return new Response("Sign-in is not configured / 登录未配置", { status: 503 });
   const state = b64url(crypto.getRandomValues(new Uint8Array(16)));
   const ret = safeReturn(url.searchParams.get("return"));
   const auth = new URL("https://github.com/login/oauth/authorize");
@@ -78,11 +78,11 @@ export function login(request, env) {
 
 export async function callback(request, env) {
   const url = new URL(request.url);
-  if (!authConfigured(env)) return new Response("登录未配置", { status: 503 });
+  if (!authConfigured(env)) return new Response("Sign-in is not configured / 登录未配置", { status: 503 });
   const [expected, ret] = (getCookie(request, STATE_COOKIE) || "").split("|");
   const code = url.searchParams.get("code");
   if (!code || !expected || url.searchParams.get("state") !== expected) {
-    return new Response("登录校验失败，请返回首页重试", { status: 400 });
+    return new Response("Sign-in check failed, please go back and try again / 登录校验失败，请返回首页重试", { status: 400 });
   }
 
   const tokenRes = await fetch("https://github.com/login/oauth/access_token", {
@@ -96,12 +96,12 @@ export async function callback(request, env) {
     }),
   });
   const token = await tokenRes.json();
-  if (!token.access_token) return new Response(`GitHub 授权失败：${token.error_description || token.error || "未知错误"}`, { status: 400 });
+  if (!token.access_token) return new Response(`GitHub authorization failed / GitHub 授权失败: ${token.error_description || token.error || "unknown"}`, { status: 400 });
 
   const userRes = await fetch("https://api.github.com/user", {
     headers: { Authorization: `Bearer ${token.access_token}`, Accept: "application/vnd.github+json", "User-Agent": "rattle.wiki" },
   });
-  if (!userRes.ok) return new Response("读取 GitHub 用户信息失败", { status: 502 });
+  if (!userRes.ok) return new Response("Failed to read GitHub profile / 读取 GitHub 用户信息失败", { status: 502 });
   const u = await userRes.json();
 
   // 只保存公开资料，GitHub 令牌用完即弃

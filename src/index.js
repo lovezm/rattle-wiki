@@ -10,7 +10,8 @@ const json = (data, init = {}) =>
     ...init,
     headers: { "Content-Type": "application/json; charset=utf-8", ...(init.headers || {}) },
   });
-const fail = (status, error) => json({ error }, { status });
+// error 为错误码，由前端按当前语言翻译
+const fail = (status, error, extra = {}) => json({ error, ...extra }, { status });
 
 // 写操作只接受同源请求（配合 SameSite=Lax 防跨站提交）
 const sameOrigin = (request) => request.headers.get("Origin") === new URL(request.url).origin;
@@ -47,23 +48,23 @@ async function listMessages(url, env) {
 }
 
 async function postMessage(request, env) {
-  if (!sameOrigin(request)) return fail(403, "非法来源");
+  if (!sameOrigin(request)) return fail(403, "bad_origin");
   const user = await currentUser(request, env);
-  if (!user) return fail(401, "请先用 GitHub 登录");
+  if (!user) return fail(401, "login_required");
 
   let body;
   try {
     body = String((await request.json()).body ?? "").trim();
   } catch {
-    return fail(400, "请求格式错误");
+    return fail(400, "bad_request");
   }
-  if (!body) return fail(400, "留言不能为空");
-  if ([...body].length > MAX_BODY) return fail(400, `留言不能超过 ${MAX_BODY} 字`);
+  if (!body) return fail(400, "empty");
+  if ([...body].length > MAX_BODY) return fail(400, "too_long", { max: MAX_BODY });
 
   const now = Date.now();
   const last = await env.DB.prepare("SELECT MAX(created_at) AS t FROM messages WHERE user_id = ?").bind(user.id).first();
   if (last?.t && now - last.t < COOLDOWN_MS) {
-    return fail(429, `发得太快了，请 ${Math.ceil((COOLDOWN_MS - (now - last.t)) / 1000)} 秒后再试`);
+    return fail(429, "rate_limited", { s: Math.ceil((COOLDOWN_MS - (now - last.t)) / 1000) });
   }
 
   const msg = await env.DB.prepare(
@@ -75,12 +76,12 @@ async function postMessage(request, env) {
 }
 
 async function deleteMessage(request, env, id) {
-  if (!sameOrigin(request)) return fail(403, "非法来源");
+  if (!sameOrigin(request)) return fail(403, "bad_origin");
   const user = await currentUser(request, env);
-  if (!user) return fail(401, "请先用 GitHub 登录");
+  if (!user) return fail(401, "login_required");
   const msg = await env.DB.prepare("SELECT user_id FROM messages WHERE id = ?").bind(id).first();
-  if (!msg) return fail(404, "留言不存在");
-  if (msg.user_id !== user.id && !user.admin) return fail(403, "只能删除自己的留言");
+  if (!msg) return fail(404, "message_not_found");
+  if (msg.user_id !== user.id && !user.admin) return fail(403, "forbidden");
   await env.DB.prepare("DELETE FROM messages WHERE id = ?").bind(id).run();
   return new Response(null, { status: 204 });
 }
@@ -108,9 +109,9 @@ export default {
       if (m && method === "DELETE") return await deleteMessage(request, env, Number(m[1]));
     } catch (e) {
       console.error(e);
-      return fail(500, "服务器出错了");
+      return fail(500, "server_error");
     }
-    return fail(404, "未找到");
+    return fail(404, "not_found");
   },
 
   // 定时任务：每 5 分钟抓取一次仓库动态
