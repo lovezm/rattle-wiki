@@ -1,0 +1,15 @@
+{
+  "name": "rattle-wiki",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev --test-scheduled",
+    "db:migrate:local": "wrangler d1 migrations apply rattle-wiki --local",
+    "db:migrate:remote": "wrangler d1 migrations apply rattle-wiki --remote",
+    "fetch:local": "curl -s http://localhost:8787/cdn-cgi/local/scheduled",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "^4.176.0"
+  }
+}

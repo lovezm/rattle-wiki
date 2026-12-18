@@ -1,0 +1,125 @@
+import { refresh } from "./github.js";
+import { authConfigured, callback, currentUser, login, logout } from "./auth.js";
+
+const MAX_BODY = 1000; // 留言最长字数
+const COOLDOWN_MS = 30_000; // 每人两条留言的最短间隔
+const PAGE_SIZE = 30;
+
+const json = (data, init = {}) =>
+  new Response(JSON.stringify(data), {
+    ...init,
+    headers: { "Content-Type": "application/json; charset=utf-8", ...(init.headers || {}) },
+  });
+const fail = (status, error) => json({ error }, { status });
+
+// 写操作只接受同源请求（配合 SameSite=Lax 防跨站提交）
+const sameOrigin = (request) => request.headers.get("Origin") === new URL(request.url).origin;
+
+async function getStatus(env, ctx) {
+  const row = await env.DB.prepare("SELECT fetched_at, data FROM snapshot WHERE id = 1").first();
+  if (!row) {
+    // 首次部署或本地刚启动时还没有数据，后台立刻抓一次
+    ctx.waitUntil(refresh(env).catch((e) => console.error("首次抓取失败:", e.message)));
+    return json({ pending: true });
+  }
+  // 近 30 天指标，按小时取最后一个点
+  const { results: series } = await env.DB.prepare(
+    `SELECT MAX(ts) AS ts, stars, forks, open_issues, open_prs FROM metrics
+     WHERE ts > ? GROUP BY ts / 3600000 ORDER BY ts`
+  )
+    .bind(Date.now() - 30 * 86400_000)
+    .all();
+  return json(
+    { fetched_at: row.fetched_at, ...JSON.parse(row.data), series },
+    { headers: { "Cache-Control": "public, max-age=60" } }
+  );
+}
+
+async function listMessages(url, env) {
+  const before = Number(url.searchParams.get("before")) || Number.MAX_SAFE_INTEGER;
+  const { results } = await env.DB.prepare(
+    "SELECT id, user_id, login, avatar, body, created_at FROM messages WHERE id < ? ORDER BY id DESC LIMIT ?"
+  )
+    .bind(before, PAGE_SIZE + 1)
+    .all();
+  const { total } = await env.DB.prepare("SELECT COUNT(*) AS total FROM messages").first();
+  return json({ messages: results.slice(0, PAGE_SIZE), has_more: results.length > PAGE_SIZE, total });
+}
+
+async function postMessage(request, env) {
+  if (!sameOrigin(request)) return fail(403, "非法来源");
+  const user = await currentUser(request, env);
+  if (!user) return fail(401, "请先用 GitHub 登录");
+
+  let body;
+  try {
+    body = String((await request.json()).body ?? "").trim();
+  } catch {
+    return fail(400, "请求格式错误");
+  }
+  if (!body) return fail(400, "留言不能为空");
+  if ([...body].length > MAX_BODY) return fail(400, `留言不能超过 ${MAX_BODY} 字`);
+
+  const now = Date.now();
+  const last = await env.DB.prepare("SELECT MAX(created_at) AS t FROM messages WHERE user_id = ?").bind(user.id).first();
+  if (last?.t && now - last.t < COOLDOWN_MS) {
+    return fail(429, `发得太快了，请 ${Math.ceil((COOLDOWN_MS - (now - last.t)) / 1000)} 秒后再试`);
+  }
+
+  const msg = await env.DB.prepare(
+    "INSERT INTO messages (user_id, login, avatar, body, created_at) VALUES (?, ?, ?, ?, ?) RETURNING id, user_id, login, avatar, body, created_at"
+  )
+    .bind(user.id, user.login, user.avatar, body, now)
+    .first();
+  return json({ message: msg }, { status: 201 });
+}
+
+async function deleteMessage(request, env, id) {
+  if (!sameOrigin(request)) return fail(403, "非法来源");
+  const user = await currentUser(request, env);
+  if (!user) return fail(401, "请先用 GitHub 登录");
+  const msg = await env.DB.prepare("SELECT user_id FROM messages WHERE id = ?").bind(id).first();
+  if (!msg) return fail(404, "留言不存在");
+  if (msg.user_id !== user.id && !user.admin) return fail(403, "只能删除自己的留言");
+  await env.DB.prepare("DELETE FROM messages WHERE id = ?").bind(id).run();
+  return new Response(null, { status: 204 });
+}
+
+export default {
+  async fetch(request, env, ctx) {
+    const url = new URL(request.url);
+    const { pathname } = url;
+    const method = request.method;
+
+    try {
+      if (pathname === "/auth/login" && method === "GET") return login(request, env);
+      if (pathname === "/auth/callback" && method === "GET") return await callback(request, env);
+      if (pathname === "/auth/logout" && method === "POST") return logout(request);
+
+      if (pathname === "/api/status" && method === "GET") return await getStatus(env, ctx);
+      if (pathname === "/api/me" && method === "GET") {
+        return json({ user: await currentUser(request, env), auth_enabled: authConfigured(env) });
+      }
+      if (pathname === "/api/messages") {
+        if (method === "GET") return await listMessages(url, env);
+        if (method === "POST") return await postMessage(request, env);
+      }
+      const m = pathname.match(/^\/api\/messages\/(\d+)$/);
+      if (m && method === "DELETE") return await deleteMessage(request, env, Number(m[1]));
+    } catch (e) {
+      console.error(e);
+      return fail(500, "服务器出错了");
+    }
+    return fail(404, "未找到");
+  },
+
+  // 定时任务：每 5 分钟抓取一次仓库动态
+  async scheduled(controller, env, ctx) {
+    ctx.waitUntil(
+      refresh(env).then(
+        (r) => console.log("抓取完成", r),
+        (e) => console.error("抓取失败:", e.message)
+      )
+    );
+  },
+};

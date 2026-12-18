@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>rattle.wiki · Rattle 社区文档站</title>
+  <meta name="description" content="Rattle 社区站：项目介绍、仓库实时动态与留言板。非官方。" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23b4532a'/><text x='16' y='23' font-family='monospace' font-size='20' font-weight='700' text-anchor='middle' fill='white'>R</text></svg>" />
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <a class="brand" href="/"><span class="brand-mark">R</span>rattle<span class="dim">.wiki</span></a>
+      <nav class="nav">
+        <a href="#overview">项目</a>
+        <a href="#activity">动态</a>
+        <a href="#guestbook">留言板</a>
+        <a href="https://github.com/anthropics/rattle" target="_blank" rel="noopener">GitHub ↗</a>
+      </nav>
+      <div id="account" class="account"></div>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero wrap">
+      <p class="eyebrow">社区文档站 · 非官方</p>
+      <h1>Rattle：<br />从源码一路证明到机器码</h1>
+      <p class="lede">
+        Rattle 是 Anthropic 开源的研究预览项目：一门类 Rust、带依赖类型的系统编程语言，用契约和证明保证程序正确，
+        并由经过验证的编译后端生成 x86 Linux 可执行文件。这里汇总项目进展、社区动态，也欢迎留言交流。
+      </p>
+      <div class="hero-meta">
+        <span class="chip"><i class="dot rust"></i>Rust</span>
+        <span class="chip">Apache-2.0</span>
+        <span class="chip warn">研究预览 · 未经安全审计</span>
+        <span class="sync" id="sync">正在同步…</span>
+      </div>
+    </section>
+
+    <section class="wrap" aria-label="仓库指标"><div class="stats" id="stats">
+      <div class="stat stat-wide">
+        <div class="stat-label">星标</div>
+        <div class="stat-value" data-k="stars">—</div>
+        <div class="stat-sub" data-k="stars_delta"></div>
+        <svg class="spark" id="spark" viewBox="0 0 200 48" preserveAspectRatio="none" aria-hidden="true"></svg>
+      </div>
+      <div class="stat"><div class="stat-label">复刻</div><div class="stat-value" data-k="forks">—</div></div>
+      <div class="stat"><div class="stat-label">关注</div><div class="stat-value" data-k="watchers">—</div></div>
+      <div class="stat"><div class="stat-label">开放议题</div><div class="stat-value" data-k="open_issues">—</div><div class="stat-sub" data-k="closed_issues"></div></div>
+      <div class="stat"><div class="stat-label">开放合并请求</div><div class="stat-value" data-k="open_prs">—</div><div class="stat-sub" data-k="merged_prs"></div></div>
+    </div></section>
+
+    <section class="wrap section" id="overview">
+      <div class="section-head">
+        <h2>项目速览</h2>
+        <p>三大目标与仓库里的三个核心部分</p>
+      </div>
+      <div class="goals">
+        <article class="goal">
+          <span class="goal-no">01</span>
+          <h3>正确性</h3>
+          <p>端到端验证通用程序，直到目标处理器上运行的可执行文件字节。默认内存安全，也能扩展到大型系统的功能正确性证明，并明确声明对运行环境的假设。</p>
+        </article>
+        <article class="goal">
+          <span class="goal-no">02</span>
+          <h3>编译快</h3>
+          <p>调试构建目标比 Rust 快 10 倍；增量模式下从修改代码到生成二进制少于 100 毫秒。</p>
+        </article>
+        <article class="goal">
+          <span class="goal-no">03</span>
+          <h3>运行快</h3>
+          <p>表达力与 Rust 相当，适合内核、驱动、语言运行时与分布式系统；自举的 O3 后端经过完整验证，性能可与 LLVM O3 比肩。</p>
+        </article>
+      </div>
+
+      <div class="parts">
+        <a class="part" href="https://github.com/anthropics/rattle/tree/main/rattle" target="_blank" rel="noopener">
+          <code>rattle/</code>
+          <h3>Rattle 语言</h3>
+          <p>编译器、程序逻辑、标准库与示例。函数用 <code>requires</code> / <code>ensures</code> 写契约，契约会转化为中间表示上的证明义务。</p>
+        </a>
+        <a class="part" href="https://github.com/anthropics/rattle/tree/main/antt" target="_blank" rel="noopener">
+          <code>antt/</code>
+          <h3>AnTT 证明助手</h3>
+          <p>依赖类型论与证明助手，契约和证明都用它书写。已翻译并检查了几乎整个 Lean Mathlib。</p>
+        </a>
+        <a class="part" href="https://github.com/anthropics/rattle/tree/main/x86-model" target="_blank" rel="noopener">
+          <code>x86-model/</code>
+          <h3>x86 形式化模型</h3>
+          <p>x86 处理器与 Linux 进程的形式化模型（Lean 与 AnTT 双版本），可在模型上启动 Linux 并运行真实用户程序。</p>
+        </a>
+      </div>
+
+      <pre class="code"><span class="c">// 调用方负责证明下标不越界，因此这里无需边界检查</span>
+<span class="k">#[total]</span>
+<span class="k">pub fn</span> <span class="f">at</span>(&amp;self, index: usize) -&gt; &amp;T
+    <span class="k">requires</span> { index &lt; length self.now }
+    <span class="k">ensures</span>  { specs.IsAt self.now index result.now }
+{
+    <span class="k">unsafe</span> { &amp;*self.buffer.as_ptr().add(index) }
+}</pre>
+    </section>
+
+    <section class="wrap section" id="activity">
+      <div class="section-head">
+        <h2>社区动态</h2>
+        <p>最近更新的议题与合并请求，每 5 分钟同步一次</p>
+      </div>
+      <div class="activity-layout">
+        <div class="panel">
+          <div class="tabs" role="tablist">
+            <button class="tab active" data-filter="all" role="tab">全部</button>
+            <button class="tab" data-filter="issue" role="tab">议题</button>
+            <button class="tab" data-filter="pr" role="tab">合并请求</button>
+          </div>
+          <ul class="feed" id="feed"><li class="empty">加载中…</li></ul>
+        </div>
+        <aside class="side">
+          <div class="panel">
+            <h3 class="panel-title">最近提交</h3>
+            <ul class="commits" id="commits"><li class="empty">加载中…</li></ul>
+          </div>
+          <div class="panel">
+            <h3 class="panel-title">版本发布</h3>
+            <ul class="releases" id="releases"><li class="empty">加载中…</li></ul>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <section class="wrap section" id="guestbook">
+      <div class="section-head">
+        <h2>留言板 <span class="count" id="msg-count"></span></h2>
+        <p>用 GitHub 账号登录后留言，聊聊你对 Rattle 的看法</p>
+      </div>
+      <div class="panel composer" id="composer"></div>
+      <ul class="messages" id="messages"></ul>
+      <button class="btn ghost more" id="more" hidden>加载更多</button>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap">
+      <p>rattle.wiki 是社区维护的非官方站点，与 Anthropic 无隶属关系。项目数据来自 GitHub 公开接口。</p>
+      <p><a href="https://github.com/anthropics/rattle" target="_blank" rel="noopener">anthropics/rattle</a></p>
+    </div>
+  </footer>
+
+  <script src="/app.js" type="module"></script>
+</body>
+</html>

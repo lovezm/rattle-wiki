@@ -1,0 +1,40 @@
+# rattle.wiki 首页 + 仓库监控 + 留言板
+
+## 目标
+- 社区站首页：介绍 anthropics/rattle，展示项目进度（星标、复刻、开放议题/合并请求数、最近提交、最新议题与合并请求动态）
+- 每 5 分钟自动抓取一次 GitHub 数据，无需手动更新
+- 留言板：GitHub 登录后留言（作者可删自己的留言，管理员可删任意留言）
+- 先本地跑通，之后一条命令部署到 Cloudflare
+
+## 技术方案（单个 Cloudflare Worker，无前端构建）
+- `wrangler.jsonc`：静态资源目录 `public/`，`/api/*` 交给 Worker；D1 数据库 `DB`；定时触发 `*/5 * * * *`
+- `src/index.js`
+  - `scheduled()`：调用 GitHub REST 接口（仓库信息、最近议题/合并请求、最近提交、发布），结果整体存成一条快照写入 D1；每轮追加一条指标记录到 `metrics`
+  - `GET /api/status`：返回最新快照 + 最近动态
+  - `GET /auth/login` → GitHub OAuth 授权（无额外权限范围，只读公开资料）；`GET /auth/callback` 换取用户信息后写入 HMAC 签名的会话 Cookie，不保存 GitHub 令牌；`POST /auth/logout`
+  - `GET /api/me`：当前登录用户
+  - `GET /api/messages`、`POST /api/messages`、`DELETE /api/messages/:id`：留言读写删；需登录，每人 30 秒 1 条，长度校验，校验 Origin 防跨站提交，前端转义输出
+  - 本地密钥放 `.dev.vars`：`GITHUB_CLIENT_ID`、`GITHUB_CLIENT_SECRET`、`SESSION_SECRET`、可选 `ADMIN_LOGINS`
+  - 首次访问时若还没有快照，后台立即抓取一次；本地用 `npm run fetch:local` 手动触发定时任务
+- `migrations/0001_init.sql`：`snapshot`（最新快照）、`metrics`（星标等指标时间序列，画趋势）、`messages` 三张表
+- `public/index.html` + `app.js` + `style.css`：纯静态页，前端拉接口渲染
+- 可选密钥 `GITHUB_TOKEN`：未配置时匿名调用（每小时 60 次，5 分钟一轮约 4 次请求，够用）
+
+## 步骤
+- [x] 初始化 package.json、wrangler、D1 迁移
+- [x] 实现抓取与快照存储
+- [x] 实现 GitHub 登录与会话
+- [x] 实现接口（状态、留言）
+- [x] 首页与留言板前端
+- [x] 本地运行，触发定时任务，浏览器验证页面与留言
+- [x] 写部署说明（README）
+
+- [x] 部署到 Cloudflare，绑定 rattle.wiki
+- [ ] 线上 GitHub OAuth App + `wrangler secret put`（需站长本人操作）
+- [ ] 推送到 github.com/lovezm/rattle-wiki
+
+## 回顾（2026-12-19）
+- 本地：接口鉴权、跨站拦截、伪造会话、限流、空内容、转义均用 curl 与浏览器验证通过
+- 线上：https://rattle.wiki 已上线，定时任务 `*/5 * * * *` 生效，首轮抓取成功（星标 6,251）
+- D1 建在 ENAM 区域；若国内访问留言慢，可考虑以 `--location apac` 重建
+- 留言登录在线上尚未开启，等 OAuth 密钥配置后自动出现登录按钮

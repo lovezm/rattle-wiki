@@ -1,0 +1,297 @@
+// rattle.wiki 首页：拉取仓库状态并渲染，留言板交互
+
+const $ = (s, el = document) => el.querySelector(s);
+const esc = (s) =>
+  String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const fmt = (n) => (n == null ? "—" : Number(n).toLocaleString("zh-CN"));
+
+function ago(t) {
+  const s = Math.max(0, (Date.now() - new Date(t).getTime()) / 1000);
+  if (s < 60) return "刚刚";
+  if (s < 3600) return `${Math.floor(s / 60)} 分钟前`;
+  if (s < 86400) return `${Math.floor(s / 3600)} 小时前`;
+  if (s < 86400 * 30) return `${Math.floor(s / 86400)} 天前`;
+  return new Date(t).toLocaleDateString("zh-CN");
+}
+
+async function api(path, opts = {}) {
+  const res = await fetch(path, { ...opts, headers: { "Content-Type": "application/json", ...(opts.headers || {}) } });
+  if (res.status === 204) return null;
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || `请求失败（${res.status}）`);
+  return data;
+}
+
+// ---------- 图标 ----------
+const ICONS = {
+  issue_open: '<svg viewBox="0 0 16 16"><path d="M8 9.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Z"/><path d="M8 0a8 8 0 1 1 0 16A8 8 0 0 1 8 0ZM1.5 8a6.5 6.5 0 1 0 13 0 6.5 6.5 0 0 0-13 0Z"/></svg>',
+  issue_closed: '<svg viewBox="0 0 16 16"><path d="M11.28 6.78a.75.75 0 0 0-1.06-1.06L7.25 8.69 5.78 7.22a.75.75 0 0 0-1.06 1.06l2 2a.75.75 0 0 0 1.06 0l3.5-3.5Z"/><path d="M16 8A8 8 0 1 1 0 8a8 8 0 0 1 16 0Zm-1.5 0a6.5 6.5 0 1 0-13 0 6.5 6.5 0 0 0 13 0Z"/></svg>',
+  pr: '<svg viewBox="0 0 16 16"><path d="M1.5 3.25a2.25 2.25 0 1 1 3 2.122v5.256a2.251 2.251 0 1 1-1.5 0V5.372A2.25 2.25 0 0 1 1.5 3.25Zm5.677-.177L9.573.677A.25.25 0 0 1 10 .854V2.5h1A2.5 2.5 0 0 1 13.5 5v5.628a2.251 2.251 0 1 1-1.5 0V5a1 1 0 0 0-1-1h-1v1.646a.25.25 0 0 1-.427.177L7.177 3.427a.25.25 0 0 1 0-.354ZM3.75 2.5a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5Zm0 9.5a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5Zm8.25.75a.75.75 0 1 0 1.5 0 .75.75 0 0 0-1.5 0Z"/></svg>',
+  merged: '<svg viewBox="0 0 16 16"><path d="M5.45 5.154A4.25 4.25 0 0 0 9.25 7.5h1.378a2.251 2.251 0 1 1 0 1.5H9.25A5.734 5.734 0 0 1 5 7.123v3.505a2.25 2.25 0 1 1-1.5 0V5.372a2.25 2.25 0 1 1 1.95-.218ZM4.25 13.5a.75.75 0 1 0 0-1.5.75.75 0 0 0 0 1.5Zm8.5-4.5a.75.75 0 1 0 0-1.5.75.75 0 0 0 0 1.5ZM5 3.25a.75.75 0 1 0 0 .005V3.25Z"/></svg>',
+  comment: '<svg viewBox="0 0 16 16" width="12" height="12" style="fill:currentColor;vertical-align:-1px"><path d="M1 2.75C1 1.784 1.784 1 2.75 1h10.5c.966 0 1.75.784 1.75 1.75v7.5A1.75 1.75 0 0 1 13.25 12H9.06l-2.573 2.573A1.458 1.458 0 0 1 4 13.543V12H2.75A1.75 1.75 0 0 1 1 10.25Zm1.75-.25a.25.25 0 0 0-.25.25v7.5c0 .138.112.25.25.25h2a.75.75 0 0 1 .75.75v2.19l2.72-2.72a.749.749 0 0 1 .53-.22h4.5a.25.25 0 0 0 .25-.25v-7.5a.25.25 0 0 0-.25-.25Z"/></svg>',
+  github: '<svg viewBox="0 0 16 16"><path d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.37A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"/></svg>',
+};
+const STATE_TEXT = { open: "开放", closed: "已关闭", merged: "已合并", draft: "草稿" };
+
+function itemIcon(it) {
+  if (it.kind === "pr") return it.state === "merged" ? ICONS.merged : ICONS.pr;
+  return it.state === "closed" ? ICONS.issue_closed : ICONS.issue_open;
+}
+
+// ---------- 仓库状态 ----------
+let status = null;
+let filter = "all";
+
+function setStat(k, text, cls) {
+  const el = $(`[data-k="${k}"]`);
+  if (!el) return;
+  el.textContent = text;
+  el.className = el.className.replace(/\s?up\b/, "") + (cls ? ` ${cls}` : "");
+}
+
+function renderSpark(series) {
+  const svg = $("#spark");
+  const pts = series.map((p) => p.stars);
+  if (pts.length < 2) return (svg.innerHTML = "");
+  const min = Math.min(...pts), max = Math.max(...pts);
+  const span = max - min || 1;
+  const xy = pts.map((v, i) => [(i / (pts.length - 1)) * 200, 44 - ((v - min) / span) * 40]);
+  const line = xy.map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)},${y.toFixed(1)}`).join("");
+  svg.innerHTML = `<path class="area" d="${line}L200,48L0,48Z"/><path class="line" d="${line}"/>`;
+}
+
+function renderStatus() {
+  const d = status;
+  const { repo, counts, series = [] } = d;
+  setStat("stars", fmt(repo.stars));
+  setStat("forks", fmt(repo.forks));
+  setStat("watchers", fmt(repo.watchers));
+  setStat("open_issues", fmt(counts.open_issues));
+  setStat("open_prs", fmt(counts.open_prs));
+  setStat("closed_issues", counts.closed_issues != null ? `已关闭 ${fmt(counts.closed_issues)}` : "");
+  setStat("merged_prs", counts.merged_prs != null ? `已合并 ${fmt(counts.merged_prs)}` : "");
+
+  // 近 24 小时星标增量
+  const dayAgo = Date.now() - 86400_000;
+  const base = series.find((p) => p.ts >= dayAgo) || series[0];
+  if (base && series.length > 1) {
+    const delta = repo.stars - base.stars;
+    const hours = Math.max(1, Math.round((Date.now() - base.ts) / 3600_000));
+    setStat("stars_delta", `${delta >= 0 ? "+" : ""}${fmt(delta)} · 近 ${Math.min(hours, 24)} 小时`, delta > 0 ? "up" : "");
+  } else {
+    setStat("stars_delta", "趋势数据积累中");
+  }
+  renderSpark(series);
+
+  const sync = $("#sync");
+  const stale = Date.now() - d.fetched_at > 15 * 60_000;
+  sync.classList.toggle("stale", stale);
+  sync.textContent = `${ago(d.fetched_at)}同步 · 每 5 分钟自动更新`;
+
+  renderFeed();
+
+  $("#commits").innerHTML = d.commits.length
+    ? d.commits
+        .map(
+          (c) => `<li><a class="msg" href="${esc(c.url)}" target="_blank" rel="noopener" title="${esc(c.message)}">${esc(c.message)}</a>
+          <span class="meta"><span class="sha">${esc(c.sha)}</span> · ${esc(c.author)} · ${ago(c.date)}</span></li>`
+        )
+        .join("")
+    : '<li class="empty">暂无提交</li>';
+
+  $("#releases").innerHTML = d.releases.length
+    ? d.releases
+        .map(
+          (r) => `<li><a href="${esc(r.url)}" target="_blank" rel="noopener"><strong>${esc(r.tag)}</strong> ${esc(r.name && r.name !== r.tag ? r.name : "")}</a>
+          <div class="meta">${r.prerelease ? "预发布 · " : ""}${ago(r.published_at)}</div></li>`
+        )
+        .join("")
+    : '<li class="empty">暂无正式发布</li>';
+}
+
+function renderFeed() {
+  if (!status) return;
+  const items = status.activity.filter((it) => filter === "all" || it.kind === filter);
+  $("#feed").innerHTML = items.length
+    ? items
+        .map((it) => {
+          const labels = it.labels
+            .slice(0, 3)
+            .map((l) => `<span class="label" style="color:#${esc(l.color)};border-color:#${esc(l.color)}66">${esc(l.name)}</span>`)
+            .join("");
+          return `<li class="feed-item">
+            <span class="feed-icon s-${it.state}">${itemIcon(it)}</span>
+            <div>
+              <a class="feed-title" href="${esc(it.url)}" target="_blank" rel="noopener">${esc(it.title)}</a>
+              <div class="feed-meta">
+                <span class="num">#${it.number}</span>
+                <span>${esc(it.user)} 发起于 ${ago(it.created_at)}</span>
+                ${it.comments ? `<span>${ICONS.comment} ${it.comments}</span>` : ""}
+                ${labels}
+              </div>
+            </div>
+            <div class="feed-side"><span class="badge s-${it.state}">${it.kind === "pr" ? "合并请求" : "议题"} · ${STATE_TEXT[it.state] || it.state}</span><br />${ago(it.updated_at)}更新</div>
+          </li>`;
+        })
+        .join("")
+    : '<li class="empty">暂无动态</li>';
+}
+
+document.querySelectorAll(".tab").forEach((btn) =>
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".tab").forEach((b) => b.classList.toggle("active", b === btn));
+    filter = btn.dataset.filter;
+    renderFeed();
+  })
+);
+
+async function loadStatus() {
+  try {
+    const d = await api("/api/status");
+    if (d.pending) {
+      $("#sync").textContent = "首次同步中…";
+      setTimeout(loadStatus, 4000);
+      return;
+    }
+    status = d;
+    renderStatus();
+  } catch (e) {
+    $("#sync").textContent = `同步失败：${e.message}`;
+    $("#sync").classList.add("stale");
+  }
+}
+
+// ---------- 账号 ----------
+let me = null;
+let authEnabled = false;
+const loginHref = () => `/auth/login?return=${encodeURIComponent("/#guestbook")}`;
+
+function renderAccount() {
+  const el = $("#account");
+  if (me) {
+    el.innerHTML = `<img src="${esc(me.avatar)}&s=52" alt="" /><span>${esc(me.login)}</span><button class="btn ghost" id="logout">退出</button>`;
+    $("#logout").onclick = async () => {
+      await api("/auth/logout", { method: "POST" });
+      me = null;
+      renderAccount();
+      renderComposer();
+      renderMessages();
+    };
+  } else if (authEnabled) {
+    el.innerHTML = `<a class="btn" href="${loginHref()}">${ICONS.github}用 GitHub 登录</a>`;
+  } else {
+    el.innerHTML = "";
+  }
+}
+
+// ---------- 留言板 ----------
+let messages = [];
+let hasMore = false;
+let total = 0;
+const MAX = 1000;
+
+function renderComposer() {
+  const el = $("#composer");
+  if (!authEnabled) {
+    el.innerHTML = `<div class="composer-login">登录功能尚未配置（站长需要在环境变量里填写 GitHub OAuth 信息），暂时只能浏览留言。</div>`;
+    return;
+  }
+  if (!me) {
+    el.innerHTML = `<div class="composer-login"><span>登录 GitHub 后即可留言，我们只读取你的公开用户名和头像。</span>
+      <a class="btn" href="${loginHref()}">${ICONS.github}用 GitHub 登录</a></div>`;
+    return;
+  }
+  el.innerHTML = `<form class="composer-form" id="form">
+      <img src="${esc(me.avatar)}&s=72" alt="" />
+      <div>
+        <textarea id="body" maxlength="${MAX}" placeholder="说点什么吧…（Ctrl/⌘ + Enter 发送）" required></textarea>
+        <div class="composer-actions"><span id="hint">0 / ${MAX}</span><button class="btn" type="submit">发布留言</button></div>
+      </div>
+    </form>`;
+  const form = $("#form"), ta = $("#body"), hint = $("#hint");
+  ta.addEventListener("input", () => {
+    hint.textContent = `${[...ta.value].length} / ${MAX}`;
+    hint.className = "";
+  });
+  ta.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) form.requestSubmit();
+  });
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const btn = form.querySelector("button");
+    btn.disabled = true;
+    try {
+      const { message } = await api("/api/messages", { method: "POST", body: JSON.stringify({ body: ta.value }) });
+      messages.unshift(message);
+      total++;
+      ta.value = "";
+      hint.textContent = `0 / ${MAX}`;
+      renderMessages();
+    } catch (err) {
+      hint.textContent = err.message;
+      hint.className = "err";
+    } finally {
+      btn.disabled = false;
+    }
+  });
+}
+
+function renderMessages() {
+  $("#msg-count").textContent = total ? `${total} 条` : "";
+  $("#messages").innerHTML = messages.length
+    ? messages
+        .map((m) => {
+          const canDel = me && (me.id === m.user_id || me.admin);
+          return `<li class="msg-item">
+            <img src="${esc(m.avatar)}&s=72" alt="" loading="lazy" />
+            <div>
+              <div class="msg-head">
+                <a class="who" href="https://github.com/${esc(m.login)}" target="_blank" rel="noopener">${esc(m.login)}</a>
+                <time title="${new Date(m.created_at).toLocaleString("zh-CN")}">${ago(m.created_at)}</time>
+                ${canDel ? `<button class="del" data-id="${m.id}">删除</button>` : ""}
+              </div>
+              <div class="msg-body">${esc(m.body)}</div>
+            </div>
+          </li>`;
+        })
+        .join("")
+    : '<li class="empty">还没有留言，来做第一个吧。</li>';
+  $("#more").hidden = !hasMore;
+}
+
+$("#messages").addEventListener("click", async (e) => {
+  const btn = e.target.closest(".del");
+  if (!btn || !confirm("确定删除这条留言？")) return;
+  try {
+    await api(`/api/messages/${btn.dataset.id}`, { method: "DELETE" });
+    messages = messages.filter((m) => m.id !== Number(btn.dataset.id));
+    total--;
+    renderMessages();
+  } catch (err) {
+    alert(err.message);
+  }
+});
+
+async function loadMessages(more = false) {
+  const before = more && messages.length ? `?before=${messages[messages.length - 1].id}` : "";
+  const d = await api(`/api/messages${before}`);
+  messages = more ? messages.concat(d.messages) : d.messages;
+  hasMore = d.has_more;
+  total = d.total;
+  renderMessages();
+}
+$("#more").addEventListener("click", () => loadMessages(true));
+
+// ---------- 启动 ----------
+(async () => {
+  loadStatus();
+  setInterval(loadStatus, 60_000);
+  try {
+    const d = await api("/api/me");
+    me = d.user;
+    authEnabled = d.auth_enabled;
+  } catch {}
+  renderAccount();
+  renderComposer();
+  loadMessages().catch(() => ($("#messages").innerHTML = '<li class="empty">留言加载失败</li>'));
+})();

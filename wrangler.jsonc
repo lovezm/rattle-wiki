@@ -1,0 +1,26 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "rattle-wiki",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./public",
+    "run_worker_first": ["/api/*", "/auth/*"]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "rattle-wiki",
+      // 部署前执行 `npx wrangler d1 create rattle-wiki`，把输出的 database_id 填到这里
+      "database_id": "313b8878-b968-4309-a423-bd8287f16c20"
+    }
+  ],
+  // 绑定自定义域名，部署时自动创建 DNS 解析（域名需已托管在同一 Cloudflare 账号）
+  "routes": [{ "pattern": "rattle.wiki", "custom_domain": true }],
+  // 每 5 分钟抓取一次 GitHub
+  "triggers": { "crons": ["*/5 * * * *"] },
+  "vars": {
+    "REPO": "anthropics/rattle"
+  },
+  "observability": { "enabled": true }
+}
