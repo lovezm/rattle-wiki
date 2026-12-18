@@ -14,6 +14,8 @@ export const dict = {
     "nav.overview": "Overview",
     "nav.activity": "Activity",
     "nav.guestbook": "Guestbook",
+    "nav.rattle_title": "Rattle source on GitHub",
+    "site.star_title": "rattle.wiki source on GitHub. Give it a star!",
 
     "hero.eyebrow": "Community wiki · Unofficial",
     "hero.title": "Rattle:<br />verified from source to machine code",
@@ -89,6 +91,9 @@ export const dict = {
     "msg.empty": "No messages yet. Be the first!",
     "msg.load_failed": "Failed to load messages",
     "msg.delete": "Delete",
+    "msg.pin": "Pin",
+    "msg.unpin": "Unpin",
+    "msg.pinned": "Pinned",
     "msg.confirm_delete": "Delete this message?",
     "more": "Load more",
 
@@ -100,6 +105,7 @@ export const dict = {
     "err.rate_limited": "Too fast, please try again in {s} s",
     "err.message_not_found": "Message not found",
     "err.forbidden": "You can only delete your own messages",
+    "err.admin_only": "Only the site admin can do this",
     "err.server_error": "Server error",
     "err.unknown": "Request failed ({status})",
 
@@ -114,6 +120,8 @@ export const dict = {
     "nav.overview": "项目",
     "nav.activity": "动态",
     "nav.guestbook": "留言板",
+    "nav.rattle_title": "Rattle 官方仓库",
+    "site.star_title": "rattle.wiki 本站源码，欢迎点星支持",
 
     "hero.eyebrow": "社区文档站 · 非官方",
     "hero.title": "Rattle：<br />从源码一路证明到机器码",
@@ -188,6 +196,9 @@ export const dict = {
     "msg.empty": "还没有留言，来做第一个吧。",
     "msg.load_failed": "留言加载失败",
     "msg.delete": "删除",
+    "msg.pin": "置顶",
+    "msg.unpin": "取消置顶",
+    "msg.pinned": "置顶",
     "msg.confirm_delete": "确定删除这条留言？",
     "more": "加载更多",
 
@@ -199,6 +210,7 @@ export const dict = {
     "err.rate_limited": "发得太快了，请 {s} 秒后再试",
     "err.message_not_found": "留言不存在",
     "err.forbidden": "只能删除自己的留言",
+    "err.admin_only": "只有站长可以操作",
     "err.server_error": "服务器出错了",
     "err.unknown": "请求失败（{status}）",
 

@@ -20,7 +20,9 @@
   // 每 5 分钟抓取一次 GitHub
   "triggers": { "crons": ["*/5 * * * *"] },
   "vars": {
-    "REPO": "anthropics/rattle"
+    "REPO": "anthropics/rattle",
+    // 本站自己的仓库，右上角展示星标
+    "SITE_REPO": "lovezm/rattle-wiki"
   },
   "observability": { "enabled": true }
 }

@@ -36,15 +36,20 @@ async function getStatus(env, ctx) {
   );
 }
 
+// 置顶留言只在第一页单独返回，普通列表按 id 倒序分页
 async function listMessages(url, env) {
-  const before = Number(url.searchParams.get("before")) || Number.MAX_SAFE_INTEGER;
+  const beforeParam = Number(url.searchParams.get("before"));
+  const before = beforeParam || Number.MAX_SAFE_INTEGER;
   const { results } = await env.DB.prepare(
-    "SELECT id, user_id, login, avatar, body, created_at FROM messages WHERE id < ? ORDER BY id DESC LIMIT ?"
+    "SELECT id, user_id, login, avatar, body, created_at, pinned_at FROM messages WHERE pinned_at IS NULL AND id < ? ORDER BY id DESC LIMIT ?"
   )
     .bind(before, PAGE_SIZE + 1)
     .all();
+  const pinned = beforeParam
+    ? []
+    : (await env.DB.prepare("SELECT id, user_id, login, avatar, body, created_at, pinned_at FROM messages WHERE pinned_at IS NOT NULL ORDER BY pinned_at DESC").all()).results;
   const { total } = await env.DB.prepare("SELECT COUNT(*) AS total FROM messages").first();
-  return json({ messages: results.slice(0, PAGE_SIZE), has_more: results.length > PAGE_SIZE, total });
+  return json({ pinned, messages: results.slice(0, PAGE_SIZE), has_more: results.length > PAGE_SIZE, total });
 }
 
 async function postMessage(request, env) {
@@ -68,7 +73,7 @@ async function postMessage(request, env) {
   }
 
   const msg = await env.DB.prepare(
-    "INSERT INTO messages (user_id, login, avatar, body, created_at) VALUES (?, ?, ?, ?, ?) RETURNING id, user_id, login, avatar, body, created_at"
+    "INSERT INTO messages (user_id, login, avatar, body, created_at) VALUES (?, ?, ?, ?, ?) RETURNING id, user_id, login, avatar, body, created_at, pinned_at"
   )
     .bind(user.id, user.login, user.avatar, body, now)
     .first();
@@ -84,6 +89,25 @@ async function deleteMessage(request, env, id) {
   if (msg.user_id !== user.id && !user.admin) return fail(403, "forbidden");
   await env.DB.prepare("DELETE FROM messages WHERE id = ?").bind(id).run();
   return new Response(null, { status: 204 });
+}
+
+// 置顶 / 取消置顶：仅管理员（ADMIN_LOGINS）
+async function pinMessage(request, env, id) {
+  if (!sameOrigin(request)) return fail(403, "bad_origin");
+  const user = await currentUser(request, env);
+  if (!user) return fail(401, "login_required");
+  if (!user.admin) return fail(403, "admin_only");
+  let pinned;
+  try {
+    pinned = (await request.json()).pinned === true;
+  } catch {
+    return fail(400, "bad_request");
+  }
+  const msg = await env.DB.prepare("UPDATE messages SET pinned_at = ? WHERE id = ? RETURNING id, user_id, login, avatar, body, created_at, pinned_at")
+    .bind(pinned ? Date.now() : null, id)
+    .first();
+  if (!msg) return fail(404, "message_not_found");
+  return json({ message: msg });
 }
 
 export default {
@@ -107,6 +131,8 @@ export default {
       }
       const m = pathname.match(/^\/api\/messages\/(\d+)$/);
       if (m && method === "DELETE") return await deleteMessage(request, env, Number(m[1]));
+      const pin = pathname.match(/^\/api\/messages\/(\d+)\/pin$/);
+      if (pin && method === "POST") return await pinMessage(request, env, Number(pin[1]));
     } catch (e) {
       console.error(e);
       return fail(500, "server_error");

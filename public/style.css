@@ -230,3 +230,46 @@ button { font: inherit; cursor: pointer; }
   padding: 5px 10px; border-radius: 8px; font: 500 13px var(--mono); min-width: 44px;
 }
 .lang-toggle:hover { border-color: var(--ink-3); color: var(--ink); }
+
+/* 右上角：本站仓库与星标 */
+.repo-star {
+  display: inline-flex; align-items: stretch; border: 1px solid var(--line); border-radius: 8px;
+  font-size: 13px; color: var(--ink-2); overflow: hidden; line-height: 1;
+}
+.repo-star:hover { color: var(--ink); border-color: var(--ink-3); }
+.repo-star > * { display: inline-flex; align-items: center; gap: 6px; padding: 6px 9px; }
+.repo-star svg { width: 14px; height: 14px; fill: currentColor; flex: none; }
+.repo-star .gh { padding: 0; margin-left: 9px; }
+.repo-star .repo-name { padding-left: 6px; font-family: var(--mono); font-size: 12.5px; }
+.repo-star .repo-count { border-left: 1px solid var(--line); background: var(--paper); font: 600 12.5px var(--mono); color: var(--ink); }
+.repo-star .repo-count svg { fill: #d9a43a; }
+
+/* 置顶留言 */
+.msg-item.pinned { background: var(--paper); border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: var(--radius); padding: 16px 16px; margin-bottom: 10px; }
+.msg-item.pinned + .msg-item { border-top: 0; }
+.pin-badge { display: inline-flex; align-items: center; gap: 4px; color: var(--accent); font-size: 12px; font-weight: 500; }
+.pin-badge svg { width: 12px; height: 12px; fill: currentColor; }
+.msg-actions { margin-left: auto; display: inline-flex; gap: 12px; }
+.msg-head .msg-actions .del { margin-left: 0; }
+.msg-actions .pin { border: 0; background: none; color: var(--ink-3); font-size: 12.5px; padding: 0; }
+.msg-actions .pin:hover { color: var(--accent); }
+
+@media (max-width: 900px) {
+  .repo-star .repo-name { display: none; }
+}
+
+/* 顶栏在中小屏下逐级收起，避免折行 */
+.nav a, .btn, .lang-toggle, .account-user span { white-space: nowrap; }
+.topbar-inner { gap: 20px; }
+@media (max-width: 1000px) {
+  .account-user span { display: none; }
+  .nav { gap: 16px; }
+}
+@media (max-width: 820px) {
+  .nav { display: none; }
+}
+@media (max-width: 420px) {
+  .repo-star .gh { display: none; }
+  .repo-star .repo-count { border-left: 0; }
+  .account-user .btn.ghost { padding: 6px 10px; }
+}

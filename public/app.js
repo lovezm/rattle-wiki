@@ -48,6 +48,7 @@ const ICONS = {
   pr: '<svg viewBox="0 0 16 16"><path d="M1.5 3.25a2.25 2.25 0 1 1 3 2.122v5.256a2.251 2.251 0 1 1-1.5 0V5.372A2.25 2.25 0 0 1 1.5 3.25Zm5.677-.177L9.573.677A.25.25 0 0 1 10 .854V2.5h1A2.5 2.5 0 0 1 13.5 5v5.628a2.251 2.251 0 1 1-1.5 0V5a1 1 0 0 0-1-1h-1v1.646a.25.25 0 0 1-.427.177L7.177 3.427a.25.25 0 0 1 0-.354ZM3.75 2.5a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5Zm0 9.5a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5Zm8.25.75a.75.75 0 1 0 1.5 0 .75.75 0 0 0-1.5 0Z"/></svg>',
   merged: '<svg viewBox="0 0 16 16"><path d="M5.45 5.154A4.25 4.25 0 0 0 9.25 7.5h1.378a2.251 2.251 0 1 1 0 1.5H9.25A5.734 5.734 0 0 1 5 7.123v3.505a2.25 2.25 0 1 1-1.5 0V5.372a2.25 2.25 0 1 1 1.95-.218ZM4.25 13.5a.75.75 0 1 0 0-1.5.75.75 0 0 0 0 1.5Zm8.5-4.5a.75.75 0 1 0 0-1.5.75.75 0 0 0 0 1.5ZM5 3.25a.75.75 0 1 0 0 .005V3.25Z"/></svg>',
   comment: '<svg viewBox="0 0 16 16" width="12" height="12" style="fill:currentColor;vertical-align:-1px"><path d="M1 2.75C1 1.784 1.784 1 2.75 1h10.5c.966 0 1.75.784 1.75 1.75v7.5A1.75 1.75 0 0 1 13.25 12H9.06l-2.573 2.573A1.458 1.458 0 0 1 4 13.543V12H2.75A1.75 1.75 0 0 1 1 10.25Zm1.75-.25a.25.25 0 0 0-.25.25v7.5c0 .138.112.25.25.25h2a.75.75 0 0 1 .75.75v2.19l2.72-2.72a.749.749 0 0 1 .53-.22h4.5a.25.25 0 0 0 .25-.25v-7.5a.25.25 0 0 0-.25-.25Z"/></svg>',
+  pin: '<svg viewBox="0 0 16 16"><path d="m11.294.984 3.722 3.722a1.75 1.75 0 0 1-.504 2.826l-1.327.613a3.089 3.089 0 0 0-1.533 1.533l-2.479 5.37a1.25 1.25 0 0 1-2.021.365L4.75 13.012 1.28 16.48a.749.749 0 0 1-1.275-.326.749.749 0 0 1 .215-.734l3.468-3.47-2.401-2.402a1.25 1.25 0 0 1 .365-2.021l5.37-2.479a3.089 3.089 0 0 0 1.533-1.533l.612-1.327a1.75 1.75 0 0 1 2.826-.504Z"/></svg>',
   github: '<svg viewBox="0 0 16 16"><path d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.37A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"/></svg>',
 };
 
@@ -111,6 +112,12 @@ function renderStatus() {
     setStat("stars_delta", t("stat.collecting"));
   }
   renderSpark(series);
+
+  if (d.site) {
+    const star = $("#repo-star");
+    star.href = d.site.url;
+    $("#site-stars").textContent = fmt(d.site.stars);
+  }
 
   const sync = $("#sync");
   const stale = Date.now() - d.fetched_at > 15 * 60_000;
@@ -214,6 +221,7 @@ function renderAccount() {
 }
 
 // ---------- 留言板 ----------
+let pinned = []; // 置顶留言，始终排在最前
 let messages = [];
 let hasMore = false;
 let total = 0;
@@ -271,17 +279,23 @@ function renderComposer() {
 
 function renderMessages() {
   $("#msg-count").textContent = total ? t("guestbook.count", { n: fmt(total) }) : "";
-  $("#messages").innerHTML = messages.length
-    ? messages
+  const list = [...pinned, ...messages];
+  $("#messages").innerHTML = list.length
+    ? list
         .map((m) => {
           const canDel = me && (me.id === m.user_id || me.admin);
-          return `<li class="msg-item">
+          const isPinned = m.pinned_at != null;
+          return `<li class="msg-item${isPinned ? " pinned" : ""}">
             <img src="${esc(m.avatar)}&s=72" alt="" loading="lazy" />
             <div>
               <div class="msg-head">
                 <a class="who" href="https://github.com/${esc(m.login)}" target="_blank" rel="noopener">${esc(m.login)}</a>
                 <time title="${new Date(m.created_at).toLocaleString(LANGS[lang])}">${ago(m.created_at)}</time>
-                ${canDel ? `<button class="del" data-id="${m.id}">${t("msg.delete")}</button>` : ""}
+                ${isPinned ? `<span class="pin-badge">${ICONS.pin}${t("msg.pinned")}</span>` : ""}
+                <span class="msg-actions">
+                  ${me?.admin ? `<button class="pin" data-id="${m.id}" data-pinned="${isPinned}">${t(isPinned ? "msg.unpin" : "msg.pin")}</button>` : ""}
+                  ${canDel ? `<button class="del" data-id="${m.id}">${t("msg.delete")}</button>` : ""}
+                </span>
               </div>
               <div class="msg-body">${esc(m.body)}</div>
             </div>
@@ -293,11 +307,26 @@ function renderMessages() {
 }
 
 $("#messages").addEventListener("click", async (e) => {
+  const pinBtn = e.target.closest(".pin");
+  if (pinBtn) {
+    pinBtn.disabled = true;
+    try {
+      const pin = pinBtn.dataset.pinned !== "true";
+      await api(`/api/messages/${pinBtn.dataset.id}/pin`, { method: "POST", body: JSON.stringify({ pinned: pin }) });
+      await loadMessages(); // 置顶状态影响排序，重新拉取第一页
+    } catch (err) {
+      alert(err.text || err.message);
+      pinBtn.disabled = false;
+    }
+    return;
+  }
   const btn = e.target.closest(".del");
   if (!btn || !confirm(t("msg.confirm_delete"))) return;
   try {
     await api(`/api/messages/${btn.dataset.id}`, { method: "DELETE" });
-    messages = messages.filter((m) => m.id !== Number(btn.dataset.id));
+    const id = Number(btn.dataset.id);
+    pinned = pinned.filter((m) => m.id !== id);
+    messages = messages.filter((m) => m.id !== id);
     total--;
     renderMessages();
   } catch (err) {
@@ -309,6 +338,7 @@ async function loadMessages(more = false) {
   const before = more && messages.length ? `?before=${messages[messages.length - 1].id}` : "";
   const d = await api(`/api/messages${before}`);
   messages = more ? messages.concat(d.messages) : d.messages;
+  if (!more) pinned = d.pinned || [];
   hasMore = d.has_more;
   total = d.total;
   renderMessages();

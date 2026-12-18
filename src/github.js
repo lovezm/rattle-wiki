@@ -15,6 +15,13 @@ function gh(env, path) {
   });
 }
 
+// 本站仓库星标：走搜索接口，额度与普通接口分开计算
+const siteRepo = (env) =>
+  gh(env, `/search/repositories?per_page=1&q=${encodeURIComponent(`repo:${env.SITE_REPO}`)}`).then((r) => {
+    const repo = r.items?.[0];
+    return repo ? { full_name: repo.full_name, url: repo.html_url, stars: repo.stargazers_count } : null;
+  });
+
 const count = (env, q) =>
   gh(env, `/search/issues?per_page=1&q=${encodeURIComponent(`repo:${env.REPO} ${q}`)}`).then((r) => r.total_count);
 
@@ -43,7 +50,7 @@ export async function fetchSnapshot(env) {
   const repo = env.REPO;
   // 仓库信息必须成功，其余接口失败时降级为空
   const repoInfo = await gh(env, `/repos/${repo}`);
-  const [issues, commits, releases, openIssues, closedIssues, openPrs, mergedPrs] = await Promise.allSettled([
+  const [issues, commits, releases, openIssues, closedIssues, openPrs, mergedPrs, site] = await Promise.allSettled([
     gh(env, `/repos/${repo}/issues?state=all&sort=updated&direction=desc&per_page=30`),
     gh(env, `/repos/${repo}/commits?per_page=10`),
     gh(env, `/repos/${repo}/releases?per_page=5`),
@@ -51,14 +58,16 @@ export async function fetchSnapshot(env) {
     count(env, "is:issue is:closed"),
     count(env, "is:pr is:open"),
     count(env, "is:pr is:merged"),
+    env.SITE_REPO ? siteRepo(env) : Promise.resolve(null),
   ]);
   const val = (r, d) => (r.status === "fulfilled" ? r.value : d);
-  for (const r of [issues, commits, releases, openIssues, closedIssues, openPrs, mergedPrs]) {
+  for (const r of [issues, commits, releases, openIssues, closedIssues, openPrs, mergedPrs, site]) {
     if (r.status === "rejected") console.warn("部分抓取失败:", r.reason?.message);
   }
 
   const openPrCount = val(openPrs, null);
   return {
+    site: val(site, null),
     repo: {
       full_name: repoInfo.full_name,
       url: repoInfo.html_url,
