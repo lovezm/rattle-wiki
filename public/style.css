@@ -110,7 +110,7 @@ button { font: inherit; cursor: pointer; color: inherit; }
 .repo-star .repo-count svg { fill: var(--accent); }
 
 /* ---------- 首屏 ---------- */
-.hero { padding-top: clamp(150px, 22vh, 230px); padding-bottom: 96px; }
+.hero { padding-top: clamp(150px, 22vh, 230px); padding-bottom: 8px; }
 .hero h1 {
   font: 500 clamp(42px, 6.4vw, 84px)/1.02 var(--sans); letter-spacing: -.04em;
   margin: 22px 0 26px; max-width: 13.5em;
@@ -130,12 +130,6 @@ button { font: inherit; cursor: pointer; color: inherit; }
   font: 11px/1.55 var(--mono); color: var(--on-dark-3); opacity: .28; white-space: pre; letter-spacing: .08em;
 }
 .ascii-bg.faint { opacity: .16; }
-.art-band { height: clamp(440px, 78vh, 760px); }
-.ascii-sphere { position: absolute; inset: 0; width: 100%; height: 100%; }
-.art-caption {
-  position: absolute; left: 0; right: 0; bottom: 24px; display: flex; justify-content: space-between; gap: 16px;
-  font: 12px var(--mono); text-transform: uppercase; color: var(--on-dark-2);
-}
 .dissolve { display: block; width: 100%; height: 132px; }
 
 /* ---------- 通用区块 ---------- */
@@ -332,7 +326,6 @@ button { font: inherit; cursor: pointer; color: inherit; }
   .highlights .ledger-row { flex-wrap: wrap; }
   .highlights .ledger-row i { display: none; }
   .highlights .ledger-row b { text-align: left; width: 100%; }
-  .art-caption { flex-direction: column; gap: 4px; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
