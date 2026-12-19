@@ -39,20 +39,28 @@ async function getStatus(env, ctx) {
   );
 }
 
-// 置顶留言只在第一页单独返回，普通列表按 id 倒序分页
+const COLS = "id, user_id, login, avatar, body, created_at, pinned_at, parent_id, root_id, deleted_at";
+
+// 顶层留言分页：置顶只在第一页单独返回，普通列表按 id 倒序；
+// 本页所有楼层的回复一次性按时间正序返回，由前端组装成树
 async function listMessages(url, env) {
   const beforeParam = Number(url.searchParams.get("before"));
   const before = beforeParam || Number.MAX_SAFE_INTEGER;
   const { results } = await env.DB.prepare(
-    "SELECT id, user_id, login, avatar, body, created_at, pinned_at FROM messages WHERE pinned_at IS NULL AND id < ? ORDER BY id DESC LIMIT ?"
+    `SELECT ${COLS} FROM messages WHERE parent_id IS NULL AND pinned_at IS NULL AND id < ? ORDER BY id DESC LIMIT ?`
   )
     .bind(before, PAGE_SIZE + 1)
     .all();
+  const messages = results.slice(0, PAGE_SIZE);
   const pinned = beforeParam
     ? []
-    : (await env.DB.prepare("SELECT id, user_id, login, avatar, body, created_at, pinned_at FROM messages WHERE pinned_at IS NOT NULL ORDER BY pinned_at DESC").all()).results;
-  const { total } = await env.DB.prepare("SELECT COUNT(*) AS total FROM messages").first();
-  return json({ pinned, messages: results.slice(0, PAGE_SIZE), has_more: results.length > PAGE_SIZE, total });
+    : (await env.DB.prepare(`SELECT ${COLS} FROM messages WHERE parent_id IS NULL AND pinned_at IS NOT NULL ORDER BY pinned_at DESC`).all()).results;
+  const roots = [...pinned, ...messages].map((m) => m.id);
+  const replies = roots.length
+    ? (await env.DB.prepare(`SELECT ${COLS} FROM messages WHERE root_id IN (SELECT value FROM json_each(?)) ORDER BY id`).bind(JSON.stringify(roots)).all()).results
+    : [];
+  const { total } = await env.DB.prepare("SELECT COUNT(*) AS total FROM messages WHERE deleted_at IS NULL").first();
+  return json({ pinned, messages, replies, has_more: results.length > PAGE_SIZE, total });
 }
 
 async function postMessage(request, env) {
@@ -60,14 +68,25 @@ async function postMessage(request, env) {
   const user = await currentUser(request, env);
   if (!user) return fail(401, "login_required");
 
-  let body;
+  let body, parentId;
   try {
-    body = String((await request.json()).body ?? "").trim();
+    const data = await request.json();
+    body = String(data.body ?? "").trim();
+    parentId = data.parent_id == null ? null : Number(data.parent_id);
   } catch {
     return fail(400, "bad_request");
   }
+  if (parentId !== null && !Number.isSafeInteger(parentId)) return fail(400, "bad_request");
   if (!body) return fail(400, "empty");
   if ([...body].length > MAX_BODY) return fail(400, "too_long", { max: MAX_BODY });
+
+  // 回复：父留言必须存在且未删除，楼层沿用父留言所在的顶层留言
+  let rootId = null;
+  if (parentId !== null) {
+    const parent = await env.DB.prepare("SELECT id, root_id, deleted_at FROM messages WHERE id = ?").bind(parentId).first();
+    if (!parent || parent.deleted_at) return fail(404, "message_not_found");
+    rootId = parent.root_id ?? parent.id;
+  }
 
   const now = Date.now();
   const last = await env.DB.prepare("SELECT MAX(created_at) AS t FROM messages WHERE user_id = ?").bind(user.id).first();
@@ -76,22 +95,38 @@ async function postMessage(request, env) {
   }
 
   const msg = await env.DB.prepare(
-    "INSERT INTO messages (user_id, login, avatar, body, created_at) VALUES (?, ?, ?, ?, ?) RETURNING id, user_id, login, avatar, body, created_at, pinned_at"
+    `INSERT INTO messages (user_id, login, avatar, body, created_at, parent_id, root_id) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING ${COLS}`
   )
-    .bind(user.id, user.login, user.avatar, body, now)
+    .bind(user.id, user.login, user.avatar, body, now, parentId, rootId)
     .first();
   return json({ message: msg }, { status: 201 });
 }
 
+// 删除：还有回复的留言只清空内容留作占位（软删除），否则真正删除；
+// 删除后若上层占位已没有任何回复，也一并清理。返回被移除的 id 和软删除的 id
 async function deleteMessage(request, env, id) {
   if (!sameOrigin(request)) return fail(403, "bad_origin");
   const user = await currentUser(request, env);
   if (!user) return fail(401, "login_required");
-  const msg = await env.DB.prepare("SELECT user_id FROM messages WHERE id = ?").bind(id).first();
-  if (!msg) return fail(404, "message_not_found");
+  const msg = await env.DB.prepare("SELECT user_id, parent_id, deleted_at FROM messages WHERE id = ?").bind(id).first();
+  if (!msg || msg.deleted_at) return fail(404, "message_not_found");
   if (msg.user_id !== user.id && !user.admin) return fail(403, "forbidden");
+
+  const hasChildren = (mid) => env.DB.prepare("SELECT 1 FROM messages WHERE parent_id = ? LIMIT 1").bind(mid).first();
+  if (await hasChildren(id)) {
+    await env.DB.prepare("UPDATE messages SET body = '', deleted_at = ?, pinned_at = NULL WHERE id = ?").bind(Date.now(), id).run();
+    return json({ removed: [], soft: id });
+  }
+  const removed = [id];
   await env.DB.prepare("DELETE FROM messages WHERE id = ?").bind(id).run();
-  return new Response(null, { status: 204 });
+  for (let pid = msg.parent_id; pid != null; ) {
+    const p = await env.DB.prepare("SELECT parent_id, deleted_at FROM messages WHERE id = ?").bind(pid).first();
+    if (!p?.deleted_at || (await hasChildren(pid))) break;
+    await env.DB.prepare("DELETE FROM messages WHERE id = ?").bind(pid).run();
+    removed.push(pid);
+    pid = p.parent_id;
+  }
+  return json({ removed, soft: null });
 }
 
 // 置顶 / 取消置顶：仅管理员（ADMIN_LOGINS）
@@ -106,7 +141,7 @@ async function pinMessage(request, env, id) {
   } catch {
     return fail(400, "bad_request");
   }
-  const msg = await env.DB.prepare("UPDATE messages SET pinned_at = ? WHERE id = ? RETURNING id, user_id, login, avatar, body, created_at, pinned_at")
+  const msg = await env.DB.prepare(`UPDATE messages SET pinned_at = ? WHERE id = ? AND parent_id IS NULL AND deleted_at IS NULL RETURNING ${COLS}`)
     .bind(pinned ? Date.now() : null, id)
     .first();
   if (!msg) return fail(404, "message_not_found");

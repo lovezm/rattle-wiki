@@ -325,36 +325,147 @@ function renderComposer() {
   });
 }
 
-function renderMessages() {
-  $("#msg-count").textContent = total ? t("guestbook.count", { n: fmt(total) }) : "";
-  const list = [...pinned, ...messages];
-  $("#messages").innerHTML = list.length
-    ? list
-        .map((m) => {
-          const canDel = me && (me.id === m.user_id || me.admin);
-          const isPinned = m.pinned_at != null;
-          return `<li class="msg-item${isPinned ? " pinned" : ""}">
-            <img src="${esc(m.avatar)}&s=72" alt="" loading="lazy" />
-            <div>
-              <div class="msg-head">
-                <a class="who" href="https://github.com/${esc(m.login)}" target="_blank" rel="noopener">${esc(m.login)}</a>
-                <time title="${new Date(m.created_at).toLocaleString(LANGS[lang])}">${ago(m.created_at)}</time>
-                ${isPinned ? `<span class="pin-badge">${ICONS.pin}${t("msg.pinned")}</span>` : ""}
-                <span class="msg-actions">
-                  ${me?.admin ? `<button class="pin" data-id="${m.id}" data-pinned="${isPinned}">${t(isPinned ? "msg.unpin" : "msg.pin")}</button>` : ""}
-                  ${canDel ? `<button class="del" data-id="${m.id}">${t("msg.delete")}</button>` : ""}
-                </span>
-              </div>
-              <div class="msg-body">${esc(m.body)}</div>
-            </div>
-          </li>`;
-        })
-        .join("")
-    : `<li class="empty">${t("msg.empty")}</li>`;
-  $("#more").hidden = !hasMore;
+// ---------- 留言树 ----------
+const MAX_INDENT = 2; // 最多缩进两层，更深的回复在第二层按时间平铺并标注“回复 @某人”
+let replies = []; // 当前已加载楼层的全部回复（按 id 正序）
+let replyTo = null; // 正在回复的留言 id
+let replyDraft = "";
+
+function buildTree() {
+  const byId = new Map(), kids = new Map();
+  for (const m of [...pinned, ...messages, ...replies]) byId.set(m.id, m);
+  for (const r of replies) {
+    if (!kids.has(r.parent_id)) kids.set(r.parent_id, []);
+    kids.get(r.parent_id).push(r);
+  }
+  return { byId, kids };
 }
 
+function descendants(id, tree, out = []) {
+  for (const c of tree.kids.get(id) || []) {
+    out.push(c);
+    descendants(c.id, tree, out);
+  }
+  return out;
+}
+
+function replyFormHTML(m) {
+  return `<form class="reply-form" data-parent="${m.id}">
+      <textarea maxlength="${MAX}" placeholder="${esc(t("msg.reply_placeholder", { user: m.login }))}" required></textarea>
+      <div class="composer-actions"><span class="hint"></span>
+        <span class="reply-btns"><button class="btn ghost cancel" type="button">${t("msg.cancel")}</button><button class="btn" type="submit">${t("msg.reply_submit")}</button></span>
+      </div>
+    </form>`;
+}
+
+// owner：平铺模式下所在列表的上层留言，父留言不是它时才标注回复对象
+function msgHTML(m, depth, tree, owner = null) {
+  const deleted = m.deleted_at != null;
+  const isPinned = depth === 0 && m.pinned_at != null;
+  let children = "";
+  if (owner === null) {
+    const flat = depth + 1 >= MAX_INDENT;
+    const list = flat ? descendants(m.id, tree).sort((a, b) => a.id - b.id) : tree.kids.get(m.id) || [];
+    if (list.length) children = `<ul class="msg-replies">${list.map((c) => msgHTML(c, depth + 1, tree, flat ? m.id : null)).join("")}</ul>`;
+  }
+  if (deleted) {
+    return `<li class="msg-item deleted"><span class="avatar-ph"></span><div><div class="msg-body">${t("msg.deleted")}</div>${children}</div></li>`;
+  }
+  const parent = owner !== null && m.parent_id !== owner ? tree.byId.get(m.parent_id) : null;
+  const canDel = me && (me.id === m.user_id || me.admin);
+  return `<li class="msg-item${isPinned ? " pinned" : ""}" id="m${m.id}">
+      <img src="${esc(m.avatar)}&s=72" alt="" loading="lazy" />
+      <div>
+        <div class="msg-head">
+          <a class="who" href="https://github.com/${esc(m.login)}" target="_blank" rel="noopener">${esc(m.login)}</a>
+          ${parent ? `<span class="reply-to">→ @${esc(parent.deleted_at ? "—" : parent.login)}</span>` : ""}
+          <time title="${new Date(m.created_at).toLocaleString(LANGS[lang])}">${ago(m.created_at)}</time>
+          ${isPinned ? `<span class="pin-badge">${ICONS.pin}${t("msg.pinned")}</span>` : ""}
+          <span class="msg-actions">
+            ${authEnabled ? `<button class="reply" data-id="${m.id}">${t("msg.reply")}</button>` : ""}
+            ${me?.admin && depth === 0 ? `<button class="pin" data-id="${m.id}" data-pinned="${isPinned}">${t(isPinned ? "msg.unpin" : "msg.pin")}</button>` : ""}
+            ${canDel ? `<button class="del" data-id="${m.id}">${t("msg.delete")}</button>` : ""}
+          </span>
+        </div>
+        <div class="msg-body">${esc(m.body)}</div>
+        ${me && replyTo === m.id ? replyFormHTML(m) : ""}
+        ${children}
+      </div>
+    </li>`;
+}
+
+function renderMessages(focusReply = false) {
+  $("#msg-count").textContent = total ? t("guestbook.count", { n: fmt(total) }) : "";
+  const tree = buildTree();
+  if (replyTo !== null && !tree.byId.has(replyTo)) replyTo = null;
+  const list = [...pinned, ...messages];
+  $("#messages").innerHTML = list.length
+    ? list.map((m) => msgHTML(m, 0, tree)).join("")
+    : `<li class="empty">${t("msg.empty")}</li>`;
+  $("#more").hidden = !hasMore;
+  const ta = $(".reply-form textarea");
+  if (ta) {
+    ta.value = replyDraft;
+    updateReplyHint(ta);
+    if (focusReply) ta.focus();
+  }
+}
+
+function updateReplyHint(ta, error) {
+  const hint = ta.form.querySelector(".hint");
+  hint.textContent = error || `${[...ta.value].length} / ${MAX}`;
+  hint.className = error ? "hint err" : "hint";
+}
+
+$("#messages").addEventListener("input", (e) => {
+  if (!e.target.matches(".reply-form textarea")) return;
+  replyDraft = e.target.value;
+  updateReplyHint(e.target);
+});
+
+$("#messages").addEventListener("keydown", (e) => {
+  if (e.target.matches(".reply-form textarea") && e.key === "Enter" && (e.metaKey || e.ctrlKey)) e.target.form.requestSubmit();
+});
+
+$("#messages").addEventListener("submit", async (e) => {
+  const form = e.target.closest(".reply-form");
+  if (!form) return;
+  e.preventDefault();
+  const ta = form.querySelector("textarea");
+  const btn = form.querySelector('button[type="submit"]');
+  btn.disabled = true;
+  try {
+    const { message } = await api("/api/messages", {
+      method: "POST",
+      body: JSON.stringify({ body: ta.value, parent_id: Number(form.dataset.parent) }),
+    });
+    replies.push(message);
+    total++;
+    replyTo = null;
+    replyDraft = "";
+    renderMessages();
+  } catch (err) {
+    updateReplyHint(ta, err.text || err.message);
+    btn.disabled = false;
+  }
+});
+
 $("#messages").addEventListener("click", async (e) => {
+  const replyBtn = e.target.closest(".reply");
+  if (replyBtn) {
+    if (!me) return (location.href = loginHref());
+    const id = Number(replyBtn.dataset.id);
+    if (replyTo !== id) replyDraft = "";
+    replyTo = replyTo === id ? null : id;
+    renderMessages(true);
+    return;
+  }
+  if (e.target.closest(".reply-form .cancel")) {
+    replyTo = null;
+    replyDraft = "";
+    renderMessages();
+    return;
+  }
   const pinBtn = e.target.closest(".pin");
   if (pinBtn) {
     pinBtn.disabled = true;
@@ -371,11 +482,19 @@ $("#messages").addEventListener("click", async (e) => {
   const btn = e.target.closest(".del");
   if (!btn || !confirm(t("msg.confirm_delete"))) return;
   try {
-    await api(`/api/messages/${btn.dataset.id}`, { method: "DELETE" });
     const id = Number(btn.dataset.id);
-    pinned = pinned.filter((m) => m.id !== id);
-    messages = messages.filter((m) => m.id !== id);
+    const { removed, soft } = await api(`/api/messages/${id}`, { method: "DELETE" });
     total--;
+    // 有回复的留言变为占位；被移除的留言（含已无回复的上层占位）从列表中去掉
+    const gone = new Set(removed);
+    const keep = (m) => !gone.has(m.id);
+    const wasPinned = pinned.some((m) => m.id === soft);
+    pinned = pinned.filter(keep);
+    messages = messages.filter(keep);
+    replies = replies.filter(keep);
+    if (wasPinned) return await loadMessages(); // 置顶留言被删后服务端已取消置顶，重新排序
+    const m = soft != null && buildTree().byId.get(soft);
+    if (m) Object.assign(m, { body: "", deleted_at: Date.now(), pinned_at: null });
     renderMessages();
   } catch (err) {
     alert(err.text || err.message);
@@ -386,6 +505,7 @@ async function loadMessages(more = false) {
   const before = more && messages.length ? `?before=${messages[messages.length - 1].id}` : "";
   const d = await api(`/api/messages${before}`);
   messages = more ? messages.concat(d.messages) : d.messages;
+  replies = more ? replies.concat(d.replies || []) : d.replies || [];
   if (!more) pinned = d.pinned || [];
   hasMore = d.has_more;
   total = d.total;

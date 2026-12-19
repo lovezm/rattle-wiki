@@ -102,6 +102,11 @@ export const dict = {
     "msg.unpin": "Unpin",
     "msg.pinned": "Pinned",
     "msg.confirm_delete": "Delete this message?",
+    "msg.reply": "Reply",
+    "msg.reply_submit": "Reply",
+    "msg.reply_placeholder": "Reply to @{user}… (Ctrl/⌘ + Enter to send)",
+    "msg.cancel": "Cancel",
+    "msg.deleted": "This message was deleted.",
     "more": "Load more",
 
     "err.bad_origin": "Request rejected (invalid origin)",
@@ -222,6 +227,11 @@ export const dict = {
     "msg.unpin": "取消置顶",
     "msg.pinned": "置顶",
     "msg.confirm_delete": "确定删除这条留言？",
+    "msg.reply": "回复",
+    "msg.reply_submit": "回复",
+    "msg.reply_placeholder": "回复 @{user}…（Ctrl/⌘ + Enter 发送）",
+    "msg.cancel": "取消",
+    "msg.deleted": "该留言已删除",
     "more": "加载更多",
 
     "err.bad_origin": "非法来源",
