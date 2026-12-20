@@ -107,10 +107,38 @@ export async function fetchSnapshot(env) {
   };
 }
 
-// 定时任务入口：抓取并写入 D1
+// 星标曲线降采样：近 24 小时保留原始点，1~7 天每小时一个点，更早每天一个点（取每段最后一个）
+const HOUR = 3600_000, DAY = 86400_000;
+export function compactSeries(points, now) {
+  const out = [];
+  let lastKey = null;
+  for (const p of points) {
+    const age = now - p[0];
+    const key = age < DAY ? `r${p[0]}` : age < 7 * DAY ? `h${Math.floor(p[0] / HOUR)}` : `d${Math.floor(p[0] / DAY)}`;
+    if (key === lastKey) out[out.length - 1] = p;
+    else out.push(p);
+    lastKey = key;
+  }
+  return out;
+}
+
+// 从明细表完整重建曲线：只在首次或补齐早期历史后调用，平时曲线随快照增量更新
+async function loadSeries(env) {
+  const { results } = await env.DB.prepare(
+    `SELECT ts, stars FROM star_history WHERE ts < (SELECT COALESCE(MIN(ts), 0) FROM metrics)
+     UNION ALL SELECT ts, stars FROM metrics ORDER BY ts`
+  ).all();
+  return results.map((r) => [r.ts, r.stars]);
+}
+
+// 定时任务入口：抓取并写入 D1。
+// 星标曲线存进快照，首页接口只读这一行，避免每次访问都扫描明细表
 export async function refresh(env) {
   const data = await fetchSnapshot(env);
   const now = Date.now();
+  const prev = await env.DB.prepare("SELECT data FROM snapshot WHERE id = 1").first();
+  const series = (prev && JSON.parse(prev.data).stars_series) || (await loadSeries(env));
+  data.stars_series = compactSeries([...series, [now, data.repo.stars]], now);
   await env.DB.batch([
     env.DB.prepare(
       "INSERT INTO snapshot (id, fetched_at, data) VALUES (1, ?1, ?2) ON CONFLICT(id) DO UPDATE SET fetched_at = ?1, data = ?2"
@@ -160,6 +188,11 @@ export async function backfillStarHistory(env) {
     if (ts > ingested || ts >= first.ts) break;
     stmts.push(env.DB.prepare("INSERT OR REPLACE INTO star_history (ts, stars) VALUES (?, ?)").bind(ts, total));
   }
-  if (stmts.length) await env.DB.batch(stmts);
+  if (stmts.length) {
+    await env.DB.batch(stmts);
+    // 早期历史有变化，重建快照里的曲线
+    const series = compactSeries(await loadSeries(env), Date.now());
+    await env.DB.prepare("UPDATE snapshot SET data = json_set(data, '$.stars_series', json(?)) WHERE id = 1").bind(JSON.stringify(series)).run();
+  }
   return { inserted: stmts.length };
 }

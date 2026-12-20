@@ -23,18 +23,8 @@ async function getStatus(env, ctx) {
     ctx.waitUntil(refresh(env).catch((e) => console.error("首次抓取失败:", e.message)));
     return json({ pending: true });
   }
-  // 星标曲线：近 24 小时取原始点，1~7 天按小时，更早按天；再接上开始记录前补齐的历史
-  const now = Date.now();
-  const day = now - 86400_000, week = now - 7 * 86400_000;
-  const [raw, hourly, daily, history] = await env.DB.batch([
-    env.DB.prepare("SELECT ts, stars FROM metrics WHERE ts >= ? ORDER BY ts").bind(day),
-    env.DB.prepare("SELECT MAX(ts) AS ts, stars FROM metrics WHERE ts >= ? AND ts < ? GROUP BY ts / 3600000 ORDER BY ts").bind(week, day),
-    env.DB.prepare("SELECT MAX(ts) AS ts, stars FROM metrics WHERE ts < ? GROUP BY ts / 86400000 ORDER BY ts").bind(week),
-    env.DB.prepare("SELECT ts, stars FROM star_history WHERE ts < (SELECT COALESCE(MIN(ts), 0) FROM metrics) ORDER BY ts"),
-  ]);
-  const stars_series = [...history.results, ...daily.results, ...hourly.results, ...raw.results].map((r) => [r.ts, r.stars]);
   return json(
-    { fetched_at: row.fetched_at, ...JSON.parse(row.data), stars_series },
+    { stars_series: [], fetched_at: row.fetched_at, ...JSON.parse(row.data) },
     { headers: { "Cache-Control": "public, max-age=60" } }
   );
 }

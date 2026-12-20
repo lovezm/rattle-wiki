@@ -532,8 +532,16 @@ $("#lang-toggle").addEventListener("click", () => {
 applyStatic();
 document.documentElement.classList.remove("i18n-pending");
 (async () => {
+  // 每分钟刷新一次；页面在后台时暂停，切回来再补一次
+  let lastLoad = Date.now();
+  const tick = () => {
+    if (document.hidden || Date.now() - lastLoad < 55_000) return;
+    lastLoad = Date.now();
+    loadStatus();
+  };
   loadStatus();
-  setInterval(loadStatus, 60_000);
+  setInterval(tick, 60_000);
+  document.addEventListener("visibilitychange", tick);
   try {
     const d = await api("/api/me");
     me = d.user;
