@@ -1,4 +1,9 @@
-// 抓取 GitHub 仓库数据，整理成首页需要的快照
+// 生成首页数据：抓取 GitHub 仓库动态，接上一份数据里的星标曲线，写出新的 status.json。
+// 由 GitHub Actions 每 5 分钟运行一次（见 .github/workflows/update-data.yml），结果推到 data 分支。
+// 用法：node scripts/update-data.mjs <上一份 status.json，可不存在> <输出路径>
+// 环境变量：REPO（被跟踪的仓库）、SITE_REPO（本站仓库）、GITHUB_TOKEN（可选，提高接口额度）
+
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 
 const API = "https://api.github.com";
 
@@ -46,7 +51,7 @@ function toItem(i) {
   };
 }
 
-export async function fetchSnapshot(env) {
+async function fetchSnapshot(env) {
   const repo = env.REPO;
   // 仓库信息必须成功，其余接口失败时降级为空
   const repoInfo = await gh(env, `/repos/${repo}`);
@@ -107,6 +112,7 @@ export async function fetchSnapshot(env) {
   };
 }
 
+
 // 星标曲线降采样：近 24 小时保留原始点，1~7 天每小时一个点，更早每天一个点（取每段最后一个）
 const HOUR = 3600_000, DAY = 86400_000;
 export function compactSeries(points, now) {
@@ -122,77 +128,65 @@ export function compactSeries(points, now) {
   return out;
 }
 
-// 从明细表完整重建曲线：只在首次或补齐早期历史后调用，平时曲线随快照增量更新
-async function loadSeries(env) {
-  const { results } = await env.DB.prepare(
-    `SELECT ts, stars FROM star_history WHERE ts < (SELECT COALESCE(MIN(ts), 0) FROM metrics)
-     UNION ALL SELECT ts, stars FROM metrics ORDER BY ts`
-  ).all();
-  return results.map((r) => [r.ts, r.stars]);
-}
-
-// 定时任务入口：抓取并写入 D1。
-// 星标曲线存进快照，首页接口只读这一行，避免每次访问都扫描明细表
-export async function refresh(env) {
-  const data = await fetchSnapshot(env);
-  const now = Date.now();
-  const prev = await env.DB.prepare("SELECT data FROM snapshot WHERE id = 1").first();
-  const series = (prev && JSON.parse(prev.data).stars_series) || (await loadSeries(env));
-  data.stars_series = compactSeries([...series, [now, data.repo.stars]], now);
-  await env.DB.batch([
-    env.DB.prepare(
-      "INSERT INTO snapshot (id, fetched_at, data) VALUES (1, ?1, ?2) ON CONFLICT(id) DO UPDATE SET fetched_at = ?1, data = ?2"
-    ).bind(now, JSON.stringify(data)),
-    env.DB.prepare("INSERT OR REPLACE INTO metrics (ts, stars, forks, open_issues, open_prs) VALUES (?, ?, ?, ?, ?)").bind(
-      now,
-      data.repo.stars,
-      data.repo.forks,
-      data.counts.open_issues ?? 0,
-      data.counts.open_prs ?? 0
-    ),
-  ]);
-  return { fetched_at: now, stars: data.repo.stars };
-}
-
-// 补齐“开始自行记录之前”的星标历史。
-// GitHub 已不公开每个星标的时间，这里改用 ClickHouse 公开的 GitHub 事件数据集（点星即 WatchEvent），
-// 按小时累计。数据集有几天延迟，所以每小时尝试一次，补齐后不再请求。
+// 补齐“开始记录之前”的星标历史。GitHub 已不公开每个星标的时间，
+// 改用 ClickHouse 公开的 GitHub 事件数据集（点星即 WatchEvent）按小时累计；
+// 数据集有几天延迟，没补齐前每次都试一下，补齐后打上标记不再请求
 const CLICKHOUSE = "https://play.clickhouse.com/?user=play";
-
-export async function backfillStarHistory(env) {
-  const first = await env.DB.prepare("SELECT MIN(ts) AS ts FROM metrics").first();
-  if (!first?.ts) return { skipped: "no metrics yet" };
-  const last = await env.DB.prepare("SELECT MAX(ts) AS ts FROM star_history").first();
-  // 已补到开始记录前一小时以内，无需再补
-  if (last?.ts && last.ts >= first.ts - 3600_000) return { skipped: "complete" };
-
-  const repo = env.REPO.replace(/'/g, "");
-  const until = Math.floor(first.ts / 1000);
+// since：自行记录的起点，早于它的点全部由这里重新生成（可重复执行，数据集追上多少补多少）
+async function backfill(env, series, since) {
+  const until = Math.floor(since / 1000);
   const sql = `SELECT toUnixTimestamp(toStartOfHour(created_at)) AS h, count() AS c,
       (SELECT toUnixTimestamp(max(created_at)) FROM github_events) AS ingested
     FROM github_events
-    WHERE repo_name = '${repo}' AND event_type = 'WatchEvent' AND created_at < toDateTime(${until})
+    WHERE repo_name = '${env.REPO.replace(/'/g, "")}' AND event_type = 'WatchEvent' AND created_at < toDateTime(${until})
     GROUP BY h ORDER BY h FORMAT JSONCompact`;
   const res = await fetch(CLICKHOUSE, { method: "POST", body: sql, headers: { "User-Agent": "rattle.wiki" } });
   if (!res.ok) throw new Error(`ClickHouse ${res.status}`);
   const rows = (await res.json()).data || [];
-  if (!rows.length) return { skipped: "dataset not caught up" };
-
-  // 只写入数据集已完整收录的小时，按小时末尾记累计值
+  if (!rows.length) return { series, done: false };
+  // 只取数据集已完整收录的小时，按小时末尾记累计值
   const ingested = rows[0][2] * 1000;
+  const early = [];
   let total = 0;
-  const stmts = [];
   for (const [h, c] of rows) {
     total += Number(c);
     const ts = (h + 3600) * 1000;
-    if (ts > ingested || ts >= first.ts) break;
-    stmts.push(env.DB.prepare("INSERT OR REPLACE INTO star_history (ts, stars) VALUES (?, ?)").bind(ts, total));
+    if (ts > ingested || ts >= since) break;
+    early.push([ts, total]);
   }
-  if (stmts.length) {
-    await env.DB.batch(stmts);
-    // 早期历史有变化，重建快照里的曲线
-    const series = compactSeries(await loadSeries(env), Date.now());
-    await env.DB.prepare("UPDATE snapshot SET data = json_set(data, '$.stars_series', json(?)) WHERE id = 1").bind(JSON.stringify(series)).run();
+  // 数据集已收录到记录起点之后，就算补齐了
+  return { series: [...early, ...series.filter((p) => p[0] >= since)], done: ingested >= since };
+}
+
+async function main() {
+  const [prevPath, outPath] = process.argv.slice(2);
+  if (!outPath) throw new Error("用法：node scripts/update-data.mjs <上一份 status.json> <输出路径>");
+  const env = {
+    REPO: process.env.REPO || "anthropics/rattle",
+    SITE_REPO: process.env.SITE_REPO || "",
+    GITHUB_TOKEN: process.env.GITHUB_TOKEN || "",
+  };
+  const prev = prevPath && existsSync(prevPath) ? JSON.parse(readFileSync(prevPath, "utf8")) : {};
+  const data = await fetchSnapshot(env);
+  const now = Date.now();
+  let series = [...(prev.stars_series || []), [now, data.repo.stars]];
+  const recordedSince = prev.recorded_since ?? series[0][0];
+  let backfilled = prev.backfilled === true;
+  if (!backfilled) {
+    try {
+      ({ series, done: backfilled } = await backfill(env, series, recordedSince));
+    } catch (e) {
+      console.warn("早期星标历史补齐失败:", e.message);
+    }
   }
-  return { inserted: stmts.length };
+  const out = { fetched_at: now, ...data, stars_series: compactSeries(series, now), recorded_since: recordedSince, backfilled };
+  writeFileSync(outPath, JSON.stringify(out));
+  console.log(`已生成 ${outPath}：stars ${data.repo.stars}，曲线 ${out.stars_series.length} 点，早期历史${backfilled ? "已补齐" : "未补齐"}`);
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) {
+  main().catch((e) => {
+    console.error(e);
+    process.exit(1);
+  });
 }

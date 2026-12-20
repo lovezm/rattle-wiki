@@ -75,9 +75,6 @@ button { font: inherit; cursor: pointer; color: inherit; }
   border: 1px solid var(--rule);
 }
 .account img { width: 28px; height: 28px; border-radius: 4px; display: block; }
-.account-user { display: flex; align-items: center; gap: 8px; }
-.account-user > span { font: 13px var(--mono); }
-.account-user:empty { display: none; }
 
 /* ---------- 按钮与标签 ---------- */
 .btn {
@@ -249,67 +246,13 @@ button { font: inherit; cursor: pointer; color: inherit; }
 .commits .meta, .releases .meta { font: 11.5px var(--mono); color: var(--ink-3); text-transform: uppercase; }
 .commits .sha { color: var(--accent); }
 
-/* ---------- 留言板 ---------- */
+/* ---------- 留言板（giscus） ---------- */
 .guestbook { max-width: 900px; }
-.composer { padding: 18px; margin-bottom: 28px; }
-.composer-login { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; color: var(--ink-2); font-size: 15px; }
-.composer-form { display: grid; grid-template-columns: 36px 1fr; gap: 14px; }
-.composer-form img { width: 36px; height: 36px; border-radius: 4px; }
-.composer textarea, .reply-form textarea {
-  width: 100%; min-height: 110px; resize: vertical; padding: 12px 14px;
-  border: 1px solid var(--rule); border-radius: 4px; background: var(--paper); color: var(--ink);
-  font: 16px/1.6 var(--sans); transition: border-color .2s, box-shadow .2s;
-}
-.composer textarea::placeholder, .reply-form textarea::placeholder { color: var(--ink-3); }
-.composer textarea:focus, .reply-form textarea:focus { outline: none; border-color: var(--ink); box-shadow: 0 0 0 3px rgba(35,35,35,.08); }
-.composer-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 10px; font: 12px var(--mono); color: var(--ink-3); }
-.composer-actions .err { color: var(--red); }
-
-.msg-item { display: grid; grid-template-columns: 36px 1fr; gap: 14px; padding: 20px 2px; border-top: 1px dashed var(--rule); }
-.msg-item:first-child { border-top: 0; }
-.msg-item img { width: 36px; height: 36px; border-radius: 4px; background: var(--paper-2); }
-.msg-head { display: flex; align-items: baseline; gap: 10px; font: 12px var(--mono); color: var(--ink-3); text-transform: uppercase; }
-.msg-head > * { white-space: nowrap; }
-.msg-head { flex-wrap: wrap; row-gap: 4px; }
-.msg-head a.who { font: 500 13.5px var(--mono); color: var(--ink); text-transform: none; }
-.msg-head a.who:hover { text-decoration: underline; text-underline-offset: 3px; }
-.msg-body { margin-top: 6px; white-space: pre-wrap; word-break: break-word; color: var(--ink); font-size: 16px; }
-.msg-item.pinned { background: var(--dark); color: var(--on-dark); border: 0; border-radius: 4px; padding: 22px; margin-bottom: 14px; }
-.msg-item.pinned + .msg-item { border-top: 0; }
-.msg-item.pinned .msg-body, .msg-item.pinned a.who { color: var(--on-dark); }
-.msg-item.pinned .msg-head { color: var(--on-dark-3); }
-.pin-badge { display: inline-flex; align-items: center; gap: 4px; color: var(--accent); font: 500 11px var(--mono); }
-.pin-badge svg { width: 12px; height: 12px; fill: currentColor; }
-.msg-actions { margin-left: auto; display: inline-flex; gap: 14px; }
-.msg-actions button { border: 0; background: none; color: inherit; font: 12px var(--mono); text-transform: uppercase; padding: 0; opacity: .8; }
-.msg-actions .pin:hover { color: var(--accent); opacity: 1; }
-.msg-actions .del:hover { color: var(--red); opacity: 1; }
-.msg-actions .reply:hover { opacity: 1; text-decoration: underline; text-underline-offset: 3px; }
-
-/* 嵌套回复 */
-.msg-replies { margin-top: 14px; padding-left: 18px; border-left: 1px solid var(--rule); }
-.msg-replies .msg-item { grid-template-columns: 28px 1fr; gap: 12px; padding: 14px 0 14px 2px; }
-.msg-replies .msg-item img, .msg-replies .avatar-ph { width: 28px; height: 28px; }
-.msg-replies .msg-body { font-size: 15px; }
-.reply-to { text-transform: none; }
-.avatar-ph { width: 36px; height: 36px; border-radius: 4px; border: 1px dashed var(--rule); }
-.msg-item.deleted > div > .msg-body { margin-top: 2px; color: var(--ink-3); font: italic 14px var(--sans); }
-.reply-form { margin-top: 12px; }
-.reply-form textarea { min-height: 84px; font-size: 15px; }
-.reply-form .composer-actions .err { color: var(--red); }
-.reply-btns { display: inline-flex; gap: 8px; }
-.msg-item.pinned .msg-replies, .msg-item.pinned .msg-item, .msg-item.pinned .avatar-ph { border-color: rgba(255,255,255,.14); }
-.msg-item.pinned .reply-form textarea { background: rgba(255,255,255,.04); color: var(--on-dark); border-color: rgba(255,255,255,.2); }
-.msg-item.pinned .reply-form textarea:focus { border-color: var(--on-dark); box-shadow: none; }
-.msg-item.pinned .msg-item.deleted > div > .msg-body { color: var(--on-dark-3); }
-@media (max-width: 760px) {
-  .msg-replies { padding-left: 10px; }
-  .msg-replies .msg-item { grid-template-columns: 22px 1fr; gap: 10px; }
-  .msg-replies .msg-item img, .msg-replies .avatar-ph { width: 22px; height: 22px; }
-}
-
-.more { margin: 16px 0 0; }
-.more[hidden] { display: none; }
+.giscus-box { min-height: 240px; }
+.giscus-box .giscus-frame { width: 100%; color-scheme: light; }
+.giscus-note { margin: 18px 0 0; font: 12px/1.6 var(--mono); color: var(--ink-3); text-transform: uppercase; }
+.giscus-note a { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+.giscus-note a:hover { color: var(--accent); }
 
 /* ---------- 页脚 ---------- */
 .footer { padding: 72px 0 0; }
@@ -339,7 +282,7 @@ button { font: inherit; cursor: pointer; color: inherit; }
   .topbar { top: 10px; left: 10px; right: 10px; }
   .brand { min-width: 0; grid-template-columns: 30px; padding: 8px; }
   .brand-text, .brand-ticker { display: none; }
-  .repo-star .repo-name, .account-user > span { display: none; }
+  .repo-star .repo-name { display: none; }
   .items { grid-template-columns: 1fr; }
   .hero { padding-top: 130px; }
   .section { padding-top: 96px; }

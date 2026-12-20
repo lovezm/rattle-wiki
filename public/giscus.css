@@ -1,0 +1,42 @@
+/* giscus 自定义主题：在官方浅色主题基础上改成本站的纸色、墨色与橙色点缀 */
+@import url("https://giscus.app/themes/light.css");
+@import url("https://fonts.bunny.net/css?family=geist:400,500,600|geist-mono:400,500&display=swap");
+
+main {
+  --color-canvas-default: #f7f5f0;
+  --color-canvas-overlay: #f7f5f0;
+  --color-canvas-inset: #f1eee7;
+  --color-canvas-subtle: #e7e3d9;
+  --color-border-default: #cdc7ba;
+  --color-border-muted: #dcd6ca;
+  --color-fg-default: #232323;
+  --color-fg-muted: #55524c;
+  --color-fg-subtle: #8c877d;
+  --color-accent-fg: #c8410f;
+  --color-accent-emphasis: #ff5b1f;
+  --color-accent-muted: #ff5b1f66;
+  --color-accent-subtle: #ff5b1f14;
+  --color-neutral-muted: #cdc7ba66;
+  --color-btn-text: #232323;
+  --color-btn-bg: #e7e3d9;
+  --color-btn-border: #cdc7ba;
+  --color-btn-hover-bg: #dcd6ca;
+  --color-btn-active-bg: #d4cdbf;
+  --color-btn-primary-text: #f1eee7;
+  --color-btn-primary-bg: #232323;
+  --color-btn-primary-border: #232323;
+  --color-btn-primary-hover-bg: #000;
+  --color-btn-primary-disabled-text: #f1eee7cc;
+  --color-btn-primary-disabled-bg: #8c877d;
+  --color-btn-primary-disabled-border: #8c877d;
+  --color-segmented-control-bg: #e7e3d9;
+  --color-segmented-control-button-bg: #f7f5f0;
+  --color-action-list-item-default-hover-bg: #cdc7ba52;
+  font-family: Geist, ui-sans-serif, system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+
+main .gsc-comment-box, main .gsc-comment > div, main .gsc-reply-box { border-radius: 4px; }
+main .gsc-comment-author, main .gsc-comment-author-avatar, main time, main .gsc-header, main .gsc-left-header {
+  font-family: "Geist Mono", ui-monospace, Menlo, monospace;
+}
+main .gsc-left-header { text-transform: uppercase; letter-spacing: .02em; }

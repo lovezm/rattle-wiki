@@ -1,0 +1,4 @@
+# giscus 在 giscus.app 的页面里加载本站的主题样式，需要允许跨域
+/giscus.css
+  Access-Control-Allow-Origin: *
+  Cache-Control: public, max-age=3600

@@ -85,3 +85,13 @@
 
 ### 回顾
 - 每次页面访问都会触发的查询，读行数必须是常数级，不能随明细表增长；聚合结果应在定时任务里预先算好
+
+## 改成静态页，不用数据库（2026-12-21）
+架构：GitHub Actions 每 5 分钟抓取 GitHub 数据 → 生成 `status.json` 推到仓库 `data` 分支（每次覆盖成一个提交，不污染历史）→ 站点 Worker 只做一件事：把 `/data/status.json` 从 data 分支转发并在边缘缓存 1 分钟（同域访问，国内也能打开）→ 其余全部是静态文件。留言板改用 giscus（GitHub Discussions）。
+- [ ] `scripts/update-data.mjs`：抓取 + 星标曲线增量降采样 + 早期历史补齐，读上一份 status.json、写新的
+- [ ] `.github/workflows/update-data.yml`：定时任务，仅用内置 GITHUB_TOKEN，无需额外密钥
+- [ ] Worker 去掉 D1、登录、定时触发、留言接口，只保留数据转发
+- [ ] 前端：数据改读 `/data/status.json`；去掉登录与自建留言；接入 giscus（自定义主题配色、跟随中英文切换）
+- [ ] 开启仓库 Discussions，取分类 id；giscus 应用需站长本人在 GitHub 上安装
+- [ ] D1 额度重置后导出已有星标曲线并合并进 data 分支；原留言内容导出备查
+- [ ] D1 数据库与 OAuth 应用暂不删除，由站长确认后再处理

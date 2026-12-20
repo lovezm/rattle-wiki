@@ -1,0 +1,43 @@
+# 每 5 分钟抓取一次 GitHub 数据，生成 status.json 推到 data 分支（每次覆盖成单个提交，不累积历史）。
+# 站点 Worker 从 data 分支转发这个文件。只用内置的 GITHUB_TOKEN，不需要额外密钥。
+# 注意：GitHub 的定时任务高峰期可能延迟几分钟；仓库 60 天无提交时定时任务会被自动停用。
+name: update-data
+
+on:
+  schedule:
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-data
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      REPO: anthropics/rattle
+      SITE_REPO: ${{ github.repository }}
+      GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 取上一份数据
+        run: |
+          mkdir -p out
+          git fetch --depth=1 origin data && git show origin/data:status.json > prev.json || echo "还没有 data 分支，从头开始"
+
+      - name: 生成数据
+        run: node scripts/update-data.mjs prev.json out/status.json
+
+      - name: 推到 data 分支
+        working-directory: out
+        run: |
+          git init -q -b data
+          git add status.json
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -qm "data: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          git push -qf "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" data

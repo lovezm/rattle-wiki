@@ -22,26 +22,6 @@ function ago(time) {
   return new Date(time).toLocaleDateString(LANGS[lang]);
 }
 
-// 后端返回错误码，前端按当前语言显示
-class ApiError extends Error {
-  constructor(data, status) {
-    super(data.error || "unknown");
-    this.data = { status, ...data };
-  }
-  get text() {
-    const key = `err.${this.message}`;
-    return t(key in dict.en ? key : "err.unknown", this.data);
-  }
-}
-
-async function api(path, opts = {}) {
-  const res = await fetch(path, { ...opts, headers: { "Content-Type": "application/json", ...(opts.headers || {}) } });
-  if (res.status === 204) return null;
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new ApiError(data, res.status);
-  return data;
-}
-
 // ---------- 图标 ----------
 const ICONS = {
   issue_open: '<svg viewBox="0 0 16 16"><path d="M8 9.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Z"/><path d="M8 0a8 8 0 1 1 0 16A8 8 0 0 1 8 0ZM1.5 8a6.5 6.5 0 1 0 13 0 6.5 6.5 0 0 0-13 0Z"/></svg>',
@@ -49,8 +29,6 @@ const ICONS = {
   pr: '<svg viewBox="0 0 16 16"><path d="M1.5 3.25a2.25 2.25 0 1 1 3 2.122v5.256a2.251 2.251 0 1 1-1.5 0V5.372A2.25 2.25 0 0 1 1.5 3.25Zm5.677-.177L9.573.677A.25.25 0 0 1 10 .854V2.5h1A2.5 2.5 0 0 1 13.5 5v5.628a2.251 2.251 0 1 1-1.5 0V5a1 1 0 0 0-1-1h-1v1.646a.25.25 0 0 1-.427.177L7.177 3.427a.25.25 0 0 1 0-.354ZM3.75 2.5a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5Zm0 9.5a.75.75 0 1 0 0 1.5.75.75 0 0 0 0-1.5Zm8.25.75a.75.75 0 1 0 1.5 0 .75.75 0 0 0-1.5 0Z"/></svg>',
   merged: '<svg viewBox="0 0 16 16"><path d="M5.45 5.154A4.25 4.25 0 0 0 9.25 7.5h1.378a2.251 2.251 0 1 1 0 1.5H9.25A5.734 5.734 0 0 1 5 7.123v3.505a2.25 2.25 0 1 1-1.5 0V5.372a2.25 2.25 0 1 1 1.95-.218ZM4.25 13.5a.75.75 0 1 0 0-1.5.75.75 0 0 0 0 1.5Zm8.5-4.5a.75.75 0 1 0 0-1.5.75.75 0 0 0 0 1.5ZM5 3.25a.75.75 0 1 0 0 .005V3.25Z"/></svg>',
   comment: '<svg viewBox="0 0 16 16" width="12" height="12" style="fill:currentColor;vertical-align:-1px"><path d="M1 2.75C1 1.784 1.784 1 2.75 1h10.5c.966 0 1.75.784 1.75 1.75v7.5A1.75 1.75 0 0 1 13.25 12H9.06l-2.573 2.573A1.458 1.458 0 0 1 4 13.543V12H2.75A1.75 1.75 0 0 1 1 10.25Zm1.75-.25a.25.25 0 0 0-.25.25v7.5c0 .138.112.25.25.25h2a.75.75 0 0 1 .75.75v2.19l2.72-2.72a.749.749 0 0 1 .53-.22h4.5a.25.25 0 0 0 .25-.25v-7.5a.25.25 0 0 0-.25-.25Z"/></svg>',
-  pin: '<svg viewBox="0 0 16 16"><path d="m11.294.984 3.722 3.722a1.75 1.75 0 0 1-.504 2.826l-1.327.613a3.089 3.089 0 0 0-1.533 1.533l-2.479 5.37a1.25 1.25 0 0 1-2.021.365L4.75 13.012 1.28 16.48a.749.749 0 0 1-1.275-.326.749.749 0 0 1 .215-.734l3.468-3.47-2.401-2.402a1.25 1.25 0 0 1 .365-2.021l5.37-2.479a3.089 3.089 0 0 0 1.533-1.533l.612-1.327a1.75 1.75 0 0 1 2.826-.504Z"/></svg>',
-  github: '<svg viewBox="0 0 16 16"><path d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.37A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z"/></svg>',
 };
 
 function itemIcon(it) {
@@ -168,7 +146,7 @@ function renderStatus() {
   }
 
   const sync = $("#sync");
-  const stale = Date.now() - d.fetched_at > 15 * 60_000;
+  const stale = Date.now() - d.fetched_at > 30 * 60_000;
   sync.classList.toggle("stale", stale);
   sync.textContent = t("sync.done", { t: ago(d.fetched_at) });
 
@@ -231,295 +209,62 @@ document.querySelectorAll(".tab[data-filter]").forEach((btn) =>
 
 async function loadStatus() {
   try {
-    const d = await api("/api/status");
-    if (d.pending) {
-      $("#sync").textContent = t("sync.first");
-      setTimeout(loadStatus, 4000);
-      return;
-    }
-    status = d;
+    const res = await fetch("/data/status.json");
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    status = await res.json();
     renderStatus();
   } catch (e) {
-    $("#sync").textContent = t("sync.failed", { msg: e.text || e.message });
+    $("#sync").textContent = t("sync.failed", { msg: e.message });
     $("#sync").classList.add("stale");
   }
 }
 
-// ---------- 账号 ----------
-let me = null;
-let authEnabled = false;
-const loginHref = () => `/auth/login?return=${encodeURIComponent("/#guestbook")}`;
+// ---------- 留言板（giscus，存放在本站仓库的 GitHub Discussions） ----------
+const GISCUS = {
+  repo: "lovezm/rattle-wiki",
+  repoId: "R_kgDOWY-6zg",
+  category: "Announcements", // 公告类：只有站长和 giscus 能新建讨论，访客可以评论和回复
+  categoryId: "DIC_kwDOWY-6zs4DN9Zs",
+  term: "Guestbook",
+};
+const GISCUS_LANG = { en: "en", zh: "zh-CN" };
 
-function renderAccount() {
-  const el = $("#account");
-  if (me) {
-    el.innerHTML = `<img src="${esc(me.avatar)}&s=52" alt="" /><span>${esc(me.login)}</span><button class="btn ghost" id="logout">${t("account.logout")}</button>`;
-    $("#logout").onclick = async () => {
-      await api("/auth/logout", { method: "POST" });
-      me = null;
-      renderAccount();
-      renderComposer();
-      renderMessages();
-    };
-  } else if (authEnabled) {
-    el.innerHTML = `<a class="btn" href="${loginHref()}">${ICONS.github}${t("account.login")}</a>`;
-  } else {
-    el.innerHTML = "";
-  }
-}
-
-// ---------- 留言板 ----------
-let pinned = []; // 置顶留言，始终排在最前
-let messages = [];
-let hasMore = false;
-let total = 0;
-const MAX = 1000;
-
-function renderComposer() {
-  const el = $("#composer");
-  const draft = $("#body")?.value || ""; // 切换语言时保留正在输入的内容
-  if (!authEnabled) {
-    el.innerHTML = `<div class="composer-login">${t("composer.disabled")}</div>`;
+function mountGiscus() {
+  const box = $("#giscus");
+  const frame = box.querySelector("iframe.giscus-frame");
+  // 已加载时直接切换语言，不重新加载
+  if (frame) {
+    frame.contentWindow.postMessage({ giscus: { setConfig: { lang: GISCUS_LANG[lang] } } }, "https://giscus.app");
     return;
   }
-  if (!me) {
-    el.innerHTML = `<div class="composer-login"><span>${t("composer.prompt")}</span>
-      <a class="btn" href="${loginHref()}">${ICONS.github}${t("account.login")}</a></div>`;
-    return;
-  }
-  el.innerHTML = `<form class="composer-form" id="form">
-      <img src="${esc(me.avatar)}&s=72" alt="" />
-      <div>
-        <textarea id="body" maxlength="${MAX}" placeholder="${esc(t("composer.placeholder"))}" required></textarea>
-        <div class="composer-actions"><span id="hint"></span><button class="btn" type="submit">${t("composer.submit")}</button></div>
-      </div>
-    </form>`;
-  const form = $("#form"), ta = $("#body"), hint = $("#hint");
-  const updateHint = () => {
-    hint.textContent = `${[...ta.value].length} / ${MAX}`;
-    hint.className = "";
+  const s = document.createElement("script");
+  const attrs = {
+    "data-repo": GISCUS.repo,
+    "data-repo-id": GISCUS.repoId,
+    "data-category": GISCUS.category,
+    "data-category-id": GISCUS.categoryId,
+    "data-mapping": "specific",
+    "data-term": GISCUS.term,
+    "data-strict": "1",
+    "data-reactions-enabled": "1",
+    "data-emit-metadata": "0",
+    "data-input-position": "top",
+    "data-theme": `${location.origin}/giscus.css`,
+    "data-lang": GISCUS_LANG[lang],
+    "data-loading": "lazy",
   };
-  ta.value = draft;
-  updateHint();
-  ta.addEventListener("input", updateHint);
-  ta.addEventListener("keydown", (e) => {
-    if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) form.requestSubmit();
-  });
-  form.addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const btn = form.querySelector("button");
-    btn.disabled = true;
-    try {
-      const { message } = await api("/api/messages", { method: "POST", body: JSON.stringify({ body: ta.value }) });
-      messages.unshift(message);
-      total++;
-      ta.value = "";
-      updateHint();
-      renderMessages();
-    } catch (err) {
-      hint.textContent = err.text || err.message;
-      hint.className = "err";
-    } finally {
-      btn.disabled = false;
-    }
-  });
+  for (const [k, v] of Object.entries(attrs)) s.setAttribute(k, v);
+  s.src = "https://giscus.app/client.js";
+  s.crossOrigin = "anonymous";
+  s.async = true;
+  box.append(s);
 }
-
-// ---------- 留言树 ----------
-const MAX_INDENT = 2; // 最多缩进两层，更深的回复在第二层按时间平铺并标注“回复 @某人”
-let replies = []; // 当前已加载楼层的全部回复（按 id 正序）
-let replyTo = null; // 正在回复的留言 id
-let replyDraft = "";
-
-function buildTree() {
-  const byId = new Map(), kids = new Map();
-  for (const m of [...pinned, ...messages, ...replies]) byId.set(m.id, m);
-  for (const r of replies) {
-    if (!kids.has(r.parent_id)) kids.set(r.parent_id, []);
-    kids.get(r.parent_id).push(r);
-  }
-  return { byId, kids };
-}
-
-function descendants(id, tree, out = []) {
-  for (const c of tree.kids.get(id) || []) {
-    out.push(c);
-    descendants(c.id, tree, out);
-  }
-  return out;
-}
-
-function replyFormHTML(m) {
-  return `<form class="reply-form" data-parent="${m.id}">
-      <textarea maxlength="${MAX}" placeholder="${esc(t("msg.reply_placeholder", { user: m.login }))}" required></textarea>
-      <div class="composer-actions"><span class="hint"></span>
-        <span class="reply-btns"><button class="btn ghost cancel" type="button">${t("msg.cancel")}</button><button class="btn" type="submit">${t("msg.reply_submit")}</button></span>
-      </div>
-    </form>`;
-}
-
-// owner：平铺模式下所在列表的上层留言，父留言不是它时才标注回复对象
-function msgHTML(m, depth, tree, owner = null) {
-  const deleted = m.deleted_at != null;
-  const isPinned = depth === 0 && m.pinned_at != null;
-  let children = "";
-  if (owner === null) {
-    const flat = depth + 1 >= MAX_INDENT;
-    const list = flat ? descendants(m.id, tree).sort((a, b) => a.id - b.id) : tree.kids.get(m.id) || [];
-    if (list.length) children = `<ul class="msg-replies">${list.map((c) => msgHTML(c, depth + 1, tree, flat ? m.id : null)).join("")}</ul>`;
-  }
-  if (deleted) {
-    return `<li class="msg-item deleted"><span class="avatar-ph"></span><div><div class="msg-body">${t("msg.deleted")}</div>${children}</div></li>`;
-  }
-  const parent = owner !== null && m.parent_id !== owner ? tree.byId.get(m.parent_id) : null;
-  const canDel = me && (me.id === m.user_id || me.admin);
-  return `<li class="msg-item${isPinned ? " pinned" : ""}" id="m${m.id}">
-      <img src="${esc(m.avatar)}&s=72" alt="" loading="lazy" />
-      <div>
-        <div class="msg-head">
-          <a class="who" href="https://github.com/${esc(m.login)}" target="_blank" rel="noopener">${esc(m.login)}</a>
-          ${parent ? `<span class="reply-to">→ @${esc(parent.deleted_at ? "—" : parent.login)}</span>` : ""}
-          <time title="${new Date(m.created_at).toLocaleString(LANGS[lang])}">${ago(m.created_at)}</time>
-          ${isPinned ? `<span class="pin-badge">${ICONS.pin}${t("msg.pinned")}</span>` : ""}
-          <span class="msg-actions">
-            ${authEnabled ? `<button class="reply" data-id="${m.id}">${t("msg.reply")}</button>` : ""}
-            ${me?.admin && depth === 0 ? `<button class="pin" data-id="${m.id}" data-pinned="${isPinned}">${t(isPinned ? "msg.unpin" : "msg.pin")}</button>` : ""}
-            ${canDel ? `<button class="del" data-id="${m.id}">${t("msg.delete")}</button>` : ""}
-          </span>
-        </div>
-        <div class="msg-body">${esc(m.body)}</div>
-        ${me && replyTo === m.id ? replyFormHTML(m) : ""}
-        ${children}
-      </div>
-    </li>`;
-}
-
-function renderMessages(focusReply = false) {
-  $("#msg-count").textContent = total ? t("guestbook.count", { n: fmt(total) }) : "";
-  const tree = buildTree();
-  if (replyTo !== null && !tree.byId.has(replyTo)) replyTo = null;
-  const list = [...pinned, ...messages];
-  $("#messages").innerHTML = list.length
-    ? list.map((m) => msgHTML(m, 0, tree)).join("")
-    : `<li class="empty">${t("msg.empty")}</li>`;
-  $("#more").hidden = !hasMore;
-  const ta = $(".reply-form textarea");
-  if (ta) {
-    ta.value = replyDraft;
-    updateReplyHint(ta);
-    if (focusReply) ta.focus();
-  }
-}
-
-function updateReplyHint(ta, error) {
-  const hint = ta.form.querySelector(".hint");
-  hint.textContent = error || `${[...ta.value].length} / ${MAX}`;
-  hint.className = error ? "hint err" : "hint";
-}
-
-$("#messages").addEventListener("input", (e) => {
-  if (!e.target.matches(".reply-form textarea")) return;
-  replyDraft = e.target.value;
-  updateReplyHint(e.target);
-});
-
-$("#messages").addEventListener("keydown", (e) => {
-  if (e.target.matches(".reply-form textarea") && e.key === "Enter" && (e.metaKey || e.ctrlKey)) e.target.form.requestSubmit();
-});
-
-$("#messages").addEventListener("submit", async (e) => {
-  const form = e.target.closest(".reply-form");
-  if (!form) return;
-  e.preventDefault();
-  const ta = form.querySelector("textarea");
-  const btn = form.querySelector('button[type="submit"]');
-  btn.disabled = true;
-  try {
-    const { message } = await api("/api/messages", {
-      method: "POST",
-      body: JSON.stringify({ body: ta.value, parent_id: Number(form.dataset.parent) }),
-    });
-    replies.push(message);
-    total++;
-    replyTo = null;
-    replyDraft = "";
-    renderMessages();
-  } catch (err) {
-    updateReplyHint(ta, err.text || err.message);
-    btn.disabled = false;
-  }
-});
-
-$("#messages").addEventListener("click", async (e) => {
-  const replyBtn = e.target.closest(".reply");
-  if (replyBtn) {
-    if (!me) return (location.href = loginHref());
-    const id = Number(replyBtn.dataset.id);
-    if (replyTo !== id) replyDraft = "";
-    replyTo = replyTo === id ? null : id;
-    renderMessages(true);
-    return;
-  }
-  if (e.target.closest(".reply-form .cancel")) {
-    replyTo = null;
-    replyDraft = "";
-    renderMessages();
-    return;
-  }
-  const pinBtn = e.target.closest(".pin");
-  if (pinBtn) {
-    pinBtn.disabled = true;
-    try {
-      const pin = pinBtn.dataset.pinned !== "true";
-      await api(`/api/messages/${pinBtn.dataset.id}/pin`, { method: "POST", body: JSON.stringify({ pinned: pin }) });
-      await loadMessages(); // 置顶状态影响排序，重新拉取第一页
-    } catch (err) {
-      alert(err.text || err.message);
-      pinBtn.disabled = false;
-    }
-    return;
-  }
-  const btn = e.target.closest(".del");
-  if (!btn || !confirm(t("msg.confirm_delete"))) return;
-  try {
-    const id = Number(btn.dataset.id);
-    const { removed, soft } = await api(`/api/messages/${id}`, { method: "DELETE" });
-    total--;
-    // 有回复的留言变为占位；被移除的留言（含已无回复的上层占位）从列表中去掉
-    const gone = new Set(removed);
-    const keep = (m) => !gone.has(m.id);
-    const wasPinned = pinned.some((m) => m.id === soft);
-    pinned = pinned.filter(keep);
-    messages = messages.filter(keep);
-    replies = replies.filter(keep);
-    if (wasPinned) return await loadMessages(); // 置顶留言被删后服务端已取消置顶，重新排序
-    const m = soft != null && buildTree().byId.get(soft);
-    if (m) Object.assign(m, { body: "", deleted_at: Date.now(), pinned_at: null });
-    renderMessages();
-  } catch (err) {
-    alert(err.text || err.message);
-  }
-});
-
-async function loadMessages(more = false) {
-  const before = more && messages.length ? `?before=${messages[messages.length - 1].id}` : "";
-  const d = await api(`/api/messages${before}`);
-  messages = more ? messages.concat(d.messages) : d.messages;
-  replies = more ? replies.concat(d.replies || []) : d.replies || [];
-  if (!more) pinned = d.pinned || [];
-  hasMore = d.has_more;
-  total = d.total;
-  renderMessages();
-}
-$("#more").addEventListener("click", () => loadMessages(true));
 
 // ---------- 语言切换 ----------
 function renderAll() {
   applyStatic();
   if (status) renderStatus();
-  renderAccount();
-  renderComposer();
-  renderMessages();
+  mountGiscus();
 }
 
 $("#lang-toggle").addEventListener("click", () => {
@@ -531,23 +276,14 @@ $("#lang-toggle").addEventListener("click", () => {
 // ---------- 启动 ----------
 applyStatic();
 document.documentElement.classList.remove("i18n-pending");
-(async () => {
-  // 每分钟刷新一次；页面在后台时暂停，切回来再补一次
-  let lastLoad = Date.now();
-  const tick = () => {
-    if (document.hidden || Date.now() - lastLoad < 55_000) return;
-    lastLoad = Date.now();
-    loadStatus();
-  };
+// 每分钟刷新一次数据；页面在后台时暂停，切回来再补一次
+let lastLoad = Date.now();
+const tick = () => {
+  if (document.hidden || Date.now() - lastLoad < 55_000) return;
+  lastLoad = Date.now();
   loadStatus();
-  setInterval(tick, 60_000);
-  document.addEventListener("visibilitychange", tick);
-  try {
-    const d = await api("/api/me");
-    me = d.user;
-    authEnabled = d.auth_enabled;
-  } catch {}
-  renderAccount();
-  renderComposer();
-  loadMessages().catch(() => ($("#messages").innerHTML = `<li class="empty">${t("msg.load_failed")}</li>`));
-})();
+};
+loadStatus();
+setInterval(tick, 60_000);
+document.addEventListener("visibilitychange", tick);
+mountGiscus();
